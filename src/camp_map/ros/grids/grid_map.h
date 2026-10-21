@@ -2,6 +2,7 @@
 #define CAMP_ROS_GRIDS_GRID_MAP_H
 
 #include "../layer.h"
+#include "bathymetry_render.h"
 #include "grid_map_msgs/msg/grid_map.hpp"
 #include <marine_colormap/transfer.hpp>
 #include <atomic>
@@ -63,6 +64,16 @@ public:
   void setRangeOverride(float lo, float hi);
   /// Back to the data-driven range (persisted as range_mode=auto) and re-render.
   void resetRangeToAuto();
+  /// [camp 2b2e44d] Switch between the plain per-layer render and the bathymetry
+  /// composite (bathymetry_render.h); persists `render_mode` and re-renders.
+  void setBathymetryMode(bool on);
+  /// Replace the quality ramp (the survey standard) of the bathymetry mode; persists.
+  void setQualityRamp(const raster::OpacityRamp& ramp);
+  /// Hill shading on/off in the bathymetry mode; persists.
+  void setHillshade(bool on);
+  /// The whole style, for a seeded profile or a test; persists.
+  void setBathymetryStyle(const BathymetryStyle& style);
+  BathymetryStyle bathymetryStyle() const;
 
 protected:
   /// [camp#208] Render only while the layer is actually shown, and catch the
@@ -87,12 +98,13 @@ private:
   // it never touches mutex_-guarded state: the message and colormap name are
   // snapshotted under the lock at launch.
   void processGridMap(grid_map_msgs::msg::GridMap data, std::string colormap_name,
-                      marine_colormap::RangeMode range_mode, float range_lo, float range_hi);
+                      marine_colormap::RangeMode range_mode, float range_lo, float range_hi,
+                      BathymetryStyle style);
   // Renders `data` with the `colormap_name` palette into `out`; returns false (no
   // emit) when the message can't be converted, has no layers, or has no transform.
   bool renderToData(const grid_map_msgs::msg::GridMap &data, const std::string &colormap_name,
                     marine_colormap::RangeMode range_mode, float range_lo, float range_hi,
-                    GridMapData &out);
+                    const BathymetryStyle &style, GridMapData &out);
 
   // Render-scheduling helpers. *Locked variants assume mutex_ is held. Only one
   // worker runs at a time; a request that arrives mid-render sets render_pending_
@@ -125,7 +137,7 @@ private:
   /// gridMapCallback can test it without touching GUI-owned QGraphicsItem state.
   std::atomic<bool> visible_{false};
 
-  QMutex mutex_;
+  mutable QMutex mutex_;
   QFuture<void> process_future_;
   bool rendering_ = false;       // a worker is active
   bool render_pending_ = false;  // a request arrived while rendering_; render once more
@@ -138,6 +150,9 @@ private:
   // Manual [lo, hi] pinned by the operator or a seeded settings file. Snapshotted
   // under mutex_ at render launch like colormap_name_.
   marine_colormap::RangeModel range_model_;
+  // [camp 2b2e44d] The bathymetry composite's style (off by default: plain mode draws
+  // every layer as before). Snapshotted under mutex_ at render launch.
+  BathymetryStyle style_;
 
   // Last received message, cached so a colormap change can re-render without
   // waiting for the next publish (live costmaps would also pick it up).

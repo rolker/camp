@@ -404,6 +404,7 @@ set(CAMP_MAP_ROS_SOURCES
     src/camp_map/ros/geometry/geometry_manager.cpp
     src/camp_map/ros/geometry/polygon.cpp
     src/camp_map/ros/graph_thread.cpp
+    src/camp_map/ros/grids/bathymetry_render.cpp
     src/camp_map/ros/grids/grid_layer.cpp
     src/camp_map/ros/grids/grid_manager.cpp
     src/camp_map/ros/grids/grid_map.cpp
@@ -1322,6 +1323,32 @@ if(BUILD_TESTING)
     tf2_ros
   )
   target_link_libraries(test_grid_map_range
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+  )
+
+  # [camp 2b2e44d] The bathymetry composite of a ROS GridMap layer: quality mapping,
+  # hill shade, pixel composition, the renderer on a synthetic grid (orientation, NaN
+  # handling, the 1000 x 1000 timing bench) and the settings round trip. Pure: no ROS
+  # node, no GL, QImage only.
+  ament_add_gtest(test_bathymetry_render
+    test/test_bathymetry_render.cpp
+  )
+  target_include_directories(test_bathymetry_render PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_bathymetry_render
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    rclcpp
+    tf2_ros
+  )
+  target_link_libraries(test_bathymetry_render
     camp_map_ros
     Qt5::Core
     Qt5::Gui

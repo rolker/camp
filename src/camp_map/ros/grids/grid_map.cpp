@@ -9,7 +9,9 @@
 #include "grid_layer.h"
 #include <marine_colormap/palette.hpp>
 #include <marine_colormap/color.hpp>
+#include "../../raster/opacity_range_dialog.h"
 #include <QColor>
+#include <set>
 #include <QMenu>
 #include <QAction>
 #include <QSettings>
@@ -76,8 +78,12 @@ void GridMap::startRenderLocked()
   // Snapshot the inputs under the lock so the worker is fully isolated from
   // mutex_-guarded state.
   rendering_ = true;
-  process_future_ = QtConcurrent::run(this, &GridMap::processGridMap, last_msg_, colormap_name_,
-                                      range_model_.mode(), range_model_.lo(), range_model_.hi());
+  // A lambda: Qt5's QtConcurrent::run takes at most five arguments for a member
+  // function. Everything is copied here, under the lock, so the worker owns its inputs.
+  process_future_ = QtConcurrent::run(
+    [this, msg = last_msg_, name = colormap_name_, mode = range_model_.mode(),
+     lo = range_model_.lo(), hi = range_model_.hi(), style = style_]()
+    { processGridMap(msg, name, mode, lo, hi, style); });
 }
 
 void GridMap::requestRenderLocked()
@@ -156,7 +162,7 @@ void GridMap::gridMapCallback(const grid_map_msgs::msg::GridMap &data)
 
 void GridMap::processGridMap(grid_map_msgs::msg::GridMap data, std::string colormap_name,
                              marine_colormap::RangeMode range_mode, float range_lo,
-                             float range_hi)
+                             float range_hi, BathymetryStyle style)
 {
   // [#217] First statement of a QtConcurrent worker: give this pool thread an
   // alternate signal stack, without which a stack-overflow SIGSEGV here cannot
@@ -166,7 +172,7 @@ void GridMap::processGridMap(grid_map_msgs::msg::GridMap data, std::string color
   camp_crash::install_thread_alt_stack();
 
   GridMapData grid_data;
-  if(renderToData(data, colormap_name, range_mode, range_lo, range_hi, grid_data))
+  if(renderToData(data, colormap_name, range_mode, range_lo, range_hi, style, grid_data))
     emit newGridData(grid_data);
   onProcessFinished();
 }
@@ -174,7 +180,7 @@ void GridMap::processGridMap(grid_map_msgs::msg::GridMap data, std::string color
 bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
                            const std::string &colormap_name,
                            marine_colormap::RangeMode range_mode, float range_lo,
-                           float range_hi, GridMapData &grid_data)
+                           float range_hi, const BathymetryStyle &style, GridMapData &grid_data)
 {
   // [camp#141] Resolve the palette once for the whole message; unknown -> grayscale.
   const marine_colormap::Palette* palette = marine_colormap::find_palette(colormap_name);
@@ -203,6 +209,43 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
     return false;
   }
   grid_data.meters_per_pixel = data.info.resolution;
+
+  if(style.enabled)
+  {
+    // [camp 2b2e44d] One composite from the colour and quality layers; the
+    // per-layer images are not made (a 1e6-cell grid every 0.5 s cannot afford them).
+    if(!grid_map.exists(style.colour_layer))
+    {
+      RCLCPP_WARN_STREAM_THROTTLE(node->get_logger(), clock, 5000,
+        "GridMap on " << topic_ << " has no " << style.colour_layer
+        << " layer to render as bathymetry");
+      return false;
+    }
+    double min_value = std::numeric_limits<double>::max();
+    double max_value = std::numeric_limits<double>::lowest();
+    const grid_map::Matrix& values = grid_map.get(style.colour_layer);
+    for(int i = 0; i < values.rows(); ++i)
+      for(int j = 0; j < values.cols(); ++j)
+      {
+        const double v = values(i, j);
+        if(std::isfinite(v))
+        {
+          min_value = std::min(min_value, v);
+          max_value = std::max(max_value, v);
+        }
+      }
+    if(min_value > max_value)
+      min_value = max_value = 0.0;   // nothing finite yet: an empty, transparent image
+    std::tie(min_value, max_value) = colourRange(min_value, max_value, range_mode,
+                                                 range_lo, range_hi);
+    GridMapLayerData composite;
+    composite.layer_name = "bathymetry";
+    composite.range = std::make_pair(min_value, max_value);
+    if(!renderBathymetry(grid_map, style, *palette, min_value, max_value, composite.grid_image))
+      return false;
+    grid_data.layers.push_back(composite);
+    return true;
+  }
 
   for(const auto & layer: grid_map.getLayers())
   {
@@ -263,9 +306,20 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
 void GridMap::updateGrid(const GridMapData& data)
 {
   setWebMercatorPositionAndScale(data.center, data.meters_per_pixel);
+  std::set<QString> wanted;
   for(const auto& layer_data: data.layers)
   {
     updateGridLayer(layer_data);
+    wanted.insert(QString::fromStdString(layer_data.layer_name));
+  }
+  // A mode switch changes which child layers a message makes (plain: one per
+  // message layer; bathymetry: the one composite): drop the ones the last render
+  // did not produce, or the old pixmaps would stay on the map under the new.
+  for(auto item: childItems())
+  {
+    GridLayer * layer = qgraphicsitem_cast<GridLayer*>(item);
+    if(layer && !wanted.count(layer->objectName()))
+      delete layer;
   }
 }
 
@@ -325,6 +379,62 @@ void GridMap::resetRangeToAuto()
   writeSettings();
 }
 
+void GridMap::setBathymetryMode(bool on)
+{
+  {
+    QMutexLocker lock(&mutex_);
+    if(on == style_.enabled)
+      return;
+    style_.enabled = on;
+    if(has_last_msg_)
+      requestRenderLocked();
+  }
+  writeSettings();
+}
+
+void GridMap::setQualityRamp(const raster::OpacityRamp& ramp)
+{
+  {
+    QMutexLocker lock(&mutex_);
+    style_.ramp = ramp;
+    raster::normalizeManualRamp(style_.ramp);
+    if(has_last_msg_ && style_.enabled)
+      requestRenderLocked();
+  }
+  writeSettings();
+}
+
+void GridMap::setHillshade(bool on)
+{
+  {
+    QMutexLocker lock(&mutex_);
+    if(on == style_.hillshade)
+      return;
+    style_.hillshade = on;
+    if(has_last_msg_ && style_.enabled)
+      requestRenderLocked();
+  }
+  writeSettings();
+}
+
+void GridMap::setBathymetryStyle(const BathymetryStyle& style)
+{
+  {
+    QMutexLocker lock(&mutex_);
+    style_ = style;
+    raster::normalizeManualRamp(style_.ramp);
+    if(has_last_msg_)
+      requestRenderLocked();
+  }
+  writeSettings();
+}
+
+BathymetryStyle GridMap::bathymetryStyle() const
+{
+  QMutexLocker lock(&mutex_);
+  return style_;
+}
+
 void GridMap::contextMenu(QMenu* menu)
 {
   Layer::contextMenu(menu);
@@ -355,6 +465,31 @@ void GridMap::contextMenu(QMenu* menu)
   auto_range->setChecked(!manual);
   auto_range->setEnabled(manual);
   connect(auto_range, &QAction::triggered, this, [this]() { resetRangeToAuto(); });
+
+  // [camp 2b2e44d] The bathymetry composite: depth colour, quality as grey-out then
+  // alpha against the survey standard, hill shading under it.
+  BathymetryStyle style;
+  {
+    QMutexLocker lock(&mutex_);
+    style = style_;
+  }
+  QAction* bathymetry = menu->addAction("Render as bathymetry (quality as grey, hill shade)");
+  bathymetry->setCheckable(true);
+  bathymetry->setChecked(style.enabled);
+  connect(bathymetry, &QAction::triggered, this, [this](bool on) { setBathymetryMode(on); });
+  QAction* ramp = menu->addAction("Quality ramp (survey standard)…");
+  ramp->setEnabled(style.enabled);
+  connect(ramp, &QAction::triggered, this, [this]()
+  {
+    raster::showOpacityRangeDialog(
+      nullptr, "Bathymetry quality", bathymetryStyle().ramp,
+      [this](const raster::OpacityRamp& r) { setQualityRamp(r); });
+  });
+  QAction* shade = menu->addAction("Hill shading");
+  shade->setCheckable(true);
+  shade->setChecked(style.hillshade);
+  shade->setEnabled(style.enabled);
+  connect(shade, &QAction::triggered, this, [this](bool on) { setHillshade(on); });
 }
 
 void GridMap::readSettings()
@@ -378,10 +513,13 @@ void GridMap::readSettings()
     settings.contains("range_min") && settings.contains("range_max");
   const float range_min = settings.value("range_min", 0.0).toFloat();
   const float range_max = settings.value("range_max", 1.0).toFloat();
+  // [camp 2b2e44d] The bathymetry style (render_mode and its keys; absent = plain).
+  const BathymetryStyle style = readBathymetryStyle(settings);
   settings.endGroup();
   settings.endGroup();
   QMutexLocker lock(&mutex_);
   colormap_name_ = name;
+  style_ = style;
   if(has_manual_range)
     range_model_.set_manual(range_min, range_max);
   else
@@ -397,9 +535,11 @@ void GridMap::writeSettings()
   std::string name;
   bool manual;
   float lo, hi;
+  BathymetryStyle style;
   {
     QMutexLocker lock(&mutex_);   // snapshot; QSettings I/O stays unlocked
     name = colormap_name_;
+    style = style_;
     manual = range_model_.mode() == marine_colormap::RangeMode::Manual;
     lo = range_model_.lo();
     hi = range_model_.hi();
@@ -408,6 +548,7 @@ void GridMap::writeSettings()
   settings.setValue("range_mode", manual ? "manual" : "auto");
   settings.setValue("range_min", lo);
   settings.setValue("range_max", hi);
+  writeBathymetryStyle(settings, style);
   settings.endGroup();
   settings.endGroup();
 }
