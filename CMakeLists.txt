@@ -912,6 +912,25 @@ if(BUILD_TESTING)
       -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_project_view_resize_anchor.cmake)
 
+  # --hide-left-panel: the left column snapped shut for one run, nothing of it
+  # saved. MainWindow cannot be constructed in a gtest, so the test drives a plain
+  # QMainWindow + QSplitter through the same camp::collapseFirstPane() that
+  # MainWindow::hideLeftPanel() calls; check_hide_left_panel guards that call and
+  # that main() wires the option to it.
+  ament_add_gtest(test_left_panel
+    test/test_left_panel.cpp
+  )
+  target_include_directories(test_left_panel PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  target_link_libraries(test_left_panel
+    Qt5::Widgets
+  )
+  add_test(NAME check_hide_left_panel
+    COMMAND ${CMAKE_COMMAND}
+      -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_hide_left_panel.cmake)
+
   ament_add_gtest(test_background_persistence
     test/test_background_persistence.cpp
   )

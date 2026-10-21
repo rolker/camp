@@ -217,6 +217,19 @@ coverage of the Map model's insert/remove/reorder paths).
 
 ## Common Pitfalls
 
+- **`--hide-left-panel` is the executable's only option, and it is not
+  remembered.** It collapses `mainSplitter`'s first pane (the whole left column:
+  logo, ROS link, platforms, mission and layer trees) for that run, through
+  `camp::collapseFirstPane()` (`src/camp/left_panel.h`), applied in `main()`
+  before `show()`; `camp_launch.py` exposes it as `hide_left_panel:=true` and
+  the `marine_simulation` demo passes it. It stays unremembered only because
+  CAMP persists no splitter state (`QMainWindow::saveState()` covers toolbars
+  and docks, not splitters). Persisting `mainSplitter` would make the option
+  stick on the next start; `check_hide_left_panel` fails on any
+  `mainSplitter->saveState()`/`sizes()` read in `mainwindow.cpp`, and
+  `test_left_panel` pins that `saveState()` is byte-identical across a collapse.
+  An unknown `--option` is refused with exit 2, not opened as a background.
+
 - **Map view restore and resize (camp#90, camp#242):** `MainWindow` restores
   `MainWindow/mapScale` and `MainWindow/mapCenter` on a `QTimer::singleShot(0)`
   after `restoreGeometry()`, at the window's pre-maximize size. `ProjectView`
