@@ -51,6 +51,9 @@ public:
 
 protected:
   QVariant itemChange(GraphicsItemChange change, const QVariant& value) override;
+  // The subscription lives only while the layer is shown (see GridMap).
+  void subscribe();
+  void unsubscribe();
 
 signals:
   void occupancyGridUpdated(const OccupancyGridData &data);
@@ -63,6 +66,7 @@ private slots:
 
 private:
   rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr subscription_;
+  std::string topic_;
 
   QFuture<void> process_future_;
 };

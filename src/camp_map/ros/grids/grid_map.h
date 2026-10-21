@@ -3,6 +3,7 @@
 
 #include "../layer.h"
 #include "grid_map_msgs/msg/grid_map.hpp"
+#include <marine_colormap/transfer.hpp>
 #include <atomic>
 
 #include <QtConcurrent>
@@ -19,6 +20,14 @@ namespace ros
 {
 namespace grids
 {
+
+/// The [min, max] the palette is stretched over for one layer of a GridMap:
+/// the data extents in Auto mode, the pinned [lo, hi] in Manual mode (an
+/// operator or a seeded settings file fixes the colour scale so a growing
+/// live grid does not recolour as new extremes arrive). Pure, GL- and
+/// ROS-free, so a test can pin it.
+std::pair<double, double> colourRange(double data_min, double data_max,
+                                      marine_colormap::RangeMode mode, float lo, float hi);
 
 struct GridMapLayerData
 {
@@ -49,6 +58,11 @@ public:
   /// palette name; persists and re-renders the last received grid. Unknown name ->
   /// grayscale.
   void setColormap(const std::string& name);
+  /// Pin the colour scale to [lo, hi] (persisted as range_mode=manual with
+  /// range_min/range_max, the keys SonarLiveCacheLayer uses) and re-render.
+  void setRangeOverride(float lo, float hi);
+  /// Back to the data-driven range (persisted as range_mode=auto) and re-render.
+  void resetRangeToAuto();
 
 protected:
   /// [camp#208] Render only while the layer is actually shown, and catch the
@@ -72,10 +86,12 @@ private:
   // Worker body (runs on a QtConcurrent thread). Takes its inputs by value so
   // it never touches mutex_-guarded state: the message and colormap name are
   // snapshotted under the lock at launch.
-  void processGridMap(grid_map_msgs::msg::GridMap data, std::string colormap_name);
+  void processGridMap(grid_map_msgs::msg::GridMap data, std::string colormap_name,
+                      marine_colormap::RangeMode range_mode, float range_lo, float range_hi);
   // Renders `data` with the `colormap_name` palette into `out`; returns false (no
   // emit) when the message can't be converted, has no layers, or has no transform.
   bool renderToData(const grid_map_msgs::msg::GridMap &data, const std::string &colormap_name,
+                    marine_colormap::RangeMode range_mode, float range_lo, float range_hi,
                     GridMapData &out);
 
   // Render-scheduling helpers. *Locked variants assume mutex_ is held. Only one
@@ -84,6 +100,12 @@ private:
   // so a colormap change (or newer message) during a render is never lost.
   void requestRenderLocked();
   void startRenderLocked();
+  // The subscription lives only while the layer is shown: a hidden layer (the
+  // marine_simulation demo hides every GridMap topic but one) must not keep
+  // receiving and copying grids nobody looks at. Shown again, it resubscribes
+  // (a latched publisher resends; a live one is caught on its next message).
+  void subscribe();
+  void unsubscribe();
   void onProcessFinished();   // worker thread, on each render's completion
 
   GridLayer * gridLayer(const QString & layer_name) const;
@@ -112,6 +134,10 @@ private:
   // [camp#63 / camp#141] marine_colormap palette applied to the normalised grid
   // values. Default grayscale (the camp_map post-#59 default); selectable per layer.
   std::string colormap_name_{"grayscale"};
+  // Colour range: Auto (the message's own extents, the historical behaviour) or a
+  // Manual [lo, hi] pinned by the operator or a seeded settings file. Snapshotted
+  // under mutex_ at render launch like colormap_name_.
+  marine_colormap::RangeModel range_model_;
 
   // Last received message, cached so a colormap change can re-render without
   // waiting for the next publish (live costmaps would also pick it up).

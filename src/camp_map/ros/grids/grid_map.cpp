@@ -13,6 +13,7 @@
 #include <QMenu>
 #include <QAction>
 #include <QSettings>
+#include <tuple>
 
 namespace camp
 {
@@ -20,6 +21,14 @@ namespace ros
 {
 namespace grids
 {
+
+std::pair<double, double> colourRange(double data_min, double data_max,
+                                      marine_colormap::RangeMode mode, float lo, float hi)
+{
+  if(mode == marine_colormap::RangeMode::Manual)
+    return std::make_pair(static_cast<double>(lo), static_cast<double>(hi));
+  return std::make_pair(data_min, data_max);
+}
 
 GridMap::GridMap(MapItem* parent, Node* node, QString topic):
   Layer(parent, node, topic), topic_(topic.toStdString())
@@ -29,10 +38,7 @@ GridMap::GridMap(MapItem* parent, Node* node, QString topic):
 
   connect(this, &GridMap::newGridData, this, &GridMap::updateGrid);
 
-  rclcpp::QoS qos(1);
-  qos.durability_best_available();
-
-  subscription_ = node->node()->create_subscription<grid_map_msgs::msg::GridMap>(topic_, qos, std::bind(&GridMap::gridMapCallback, this, std::placeholders::_1));
+  subscribe();
   setStatus("[grid_map_msgs/msg/GridMap]");
   // [camp#208] Seed the visibility mirror from real state. A QGraphicsItem is
   // VISIBLE from construction, and setVisibleHelper() returns before
@@ -70,7 +76,8 @@ void GridMap::startRenderLocked()
   // Snapshot the inputs under the lock so the worker is fully isolated from
   // mutex_-guarded state.
   rendering_ = true;
-  process_future_ = QtConcurrent::run(this, &GridMap::processGridMap, last_msg_, colormap_name_);
+  process_future_ = QtConcurrent::run(this, &GridMap::processGridMap, last_msg_, colormap_name_,
+                                      range_model_.mode(), range_model_.lo(), range_model_.hi());
 }
 
 void GridMap::requestRenderLocked()
@@ -97,6 +104,20 @@ void GridMap::onProcessFinished()
     rendering_ = false;
 }
 
+void GridMap::subscribe()
+{
+  if(subscription_ || !node_ || !node_->node())
+    return;
+  rclcpp::QoS qos(1);
+  qos.durability_best_available();
+  subscription_ = node_->node()->create_subscription<grid_map_msgs::msg::GridMap>(topic_, qos, std::bind(&GridMap::gridMapCallback, this, std::placeholders::_1));
+}
+
+void GridMap::unsubscribe()
+{
+  subscription_.reset();
+}
+
 QVariant GridMap::itemChange(GraphicsItemChange change, const QVariant& value)
 {
   // [camp#208] Becoming visible is the only chance to draw a latched dataset that
@@ -108,10 +129,13 @@ QVariant GridMap::itemChange(GraphicsItemChange change, const QVariant& value)
     visible_.store(shown, std::memory_order_relaxed);
     if(shown)
     {
+      subscribe();
       QMutexLocker lock(&mutex_);
       if(has_last_msg_)
         requestRenderLocked();
     }
+    else
+      unsubscribe();   // nobody looks: do not receive and copy grids for nothing
   }
   return Layer::itemChange(change, value);
 }
@@ -130,7 +154,9 @@ void GridMap::gridMapCallback(const grid_map_msgs::msg::GridMap &data)
     requestRenderLocked();
 }
 
-void GridMap::processGridMap(grid_map_msgs::msg::GridMap data, std::string colormap_name)
+void GridMap::processGridMap(grid_map_msgs::msg::GridMap data, std::string colormap_name,
+                             marine_colormap::RangeMode range_mode, float range_lo,
+                             float range_hi)
 {
   // [#217] First statement of a QtConcurrent worker: give this pool thread an
   // alternate signal stack, without which a stack-overflow SIGSEGV here cannot
@@ -140,13 +166,15 @@ void GridMap::processGridMap(grid_map_msgs::msg::GridMap data, std::string color
   camp_crash::install_thread_alt_stack();
 
   GridMapData grid_data;
-  if(renderToData(data, colormap_name, grid_data))
+  if(renderToData(data, colormap_name, range_mode, range_lo, range_hi, grid_data))
     emit newGridData(grid_data);
   onProcessFinished();
 }
 
 bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
-                           const std::string &colormap_name, GridMapData &grid_data)
+                           const std::string &colormap_name,
+                           marine_colormap::RangeMode range_mode, float range_lo,
+                           float range_hi, GridMapData &grid_data)
 {
   // [camp#141] Resolve the palette once for the whole message; unknown -> grayscale.
   const marine_colormap::Palette* palette = marine_colormap::find_palette(colormap_name);
@@ -194,6 +222,10 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
       max_value = std::max(max_value, value);
     }
 
+    // A Manual range replaces the data extents: the palette is stretched over the
+    // pinned [lo, hi] and values beyond it saturate (Palette::sample clamps).
+    std::tie(min_value, max_value) = colourRange(min_value, max_value, range_mode,
+                                                 range_lo, range_hi);
     grid_layer_data.range = std::make_pair(min_value, max_value);
 
     // If all values are identical, slightly adjust the range
@@ -271,6 +303,28 @@ void GridMap::setColormap(const std::string& name)
   writeSettings();                // QSettings I/O outside the lock
 }
 
+void GridMap::setRangeOverride(float lo, float hi)
+{
+  {
+    QMutexLocker lock(&mutex_);
+    range_model_.set_manual(lo, hi);
+    if(has_last_msg_)
+      requestRenderLocked();
+  }
+  writeSettings();
+}
+
+void GridMap::resetRangeToAuto()
+{
+  {
+    QMutexLocker lock(&mutex_);
+    range_model_.reset();
+    if(has_last_msg_)
+      requestRenderLocked();
+  }
+  writeSettings();
+}
+
 void GridMap::contextMenu(QMenu* menu)
 {
   Layer::contextMenu(menu);
@@ -288,6 +342,19 @@ void GridMap::contextMenu(QMenu* menu)
     action->setChecked(name == current);
     connect(action, &QAction::triggered, this, [this, name]() { setColormap(name); });
   }
+  // A pinned range (seeded by a settings file, e.g. the demo's) can be released here;
+  // pinning one is a settings-file matter (range_mode/range_min/range_max), as for
+  // the live coverage layer's keys.
+  bool manual;
+  {
+    QMutexLocker lock(&mutex_);
+    manual = range_model_.mode() == marine_colormap::RangeMode::Manual;
+  }
+  QAction* auto_range = menu->addAction("Colour range follows the data");
+  auto_range->setCheckable(true);
+  auto_range->setChecked(!manual);
+  auto_range->setEnabled(manual);
+  connect(auto_range, &QAction::triggered, this, [this]() { resetRangeToAuto(); });
 }
 
 void GridMap::readSettings()
@@ -304,10 +371,21 @@ void GridMap::readSettings()
     "colormap", "grayscale").toString().toLower().toStdString();
   if(!marine_colormap::palette_index(name))
     name = "grayscale";
+  // Persisted colour range, the keys SonarLiveCacheLayer uses (camp#142): "manual"
+  // with both bounds pins the scale; anything else leaves it following the data.
+  const QString range_mode = settings.value("range_mode", "auto").toString();
+  const bool has_manual_range = range_mode == "manual" &&
+    settings.contains("range_min") && settings.contains("range_max");
+  const float range_min = settings.value("range_min", 0.0).toFloat();
+  const float range_max = settings.value("range_max", 1.0).toFloat();
   settings.endGroup();
   settings.endGroup();
   QMutexLocker lock(&mutex_);
   colormap_name_ = name;
+  if(has_manual_range)
+    range_model_.set_manual(range_min, range_max);
+  else
+    range_model_.reset();
 }
 
 void GridMap::writeSettings()
@@ -317,11 +395,19 @@ void GridMap::writeSettings()
   settings.beginGroup("MapItem");
   settings.beginGroup(itemID());
   std::string name;
+  bool manual;
+  float lo, hi;
   {
-    QMutexLocker lock(&mutex_);   // snapshot the name; QSettings I/O stays unlocked
+    QMutexLocker lock(&mutex_);   // snapshot; QSettings I/O stays unlocked
     name = colormap_name_;
+    manual = range_model_.mode() == marine_colormap::RangeMode::Manual;
+    lo = range_model_.lo();
+    hi = range_model_.hi();
   }
   settings.setValue("colormap", QString::fromStdString(name));
+  settings.setValue("range_mode", manual ? "manual" : "auto");
+  settings.setValue("range_min", lo);
+  settings.setValue("range_max", hi);
   settings.endGroup();
   settings.endGroup();
 }

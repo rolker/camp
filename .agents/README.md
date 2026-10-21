@@ -336,3 +336,7 @@ coverage of the Map model's insert/remove/reorder paths).
 Read this guide and the relevant ADRs before modifying the scene, layer, depth,
 or ROS-link subsystems. Verify any documentation claim against the source before
 relying on it.
+
+### Discovered ROS layers (field 2026-10-21)
+
+- **ROS layers CAMP discovers start visible unless `RosLayers/default_visible` is false** (`camp_map/ros/layer.cpp`): the managers make a layer of every GridMap/OccupancyGrid/marker topic and every `coverage_catalog`, and `map::Layer::readSettings` reads `visible`/`opacity` under `MapItem/<itemID>` (`CAMP/Layers/` + the topic for a grid; QSettings collapses the doubled slash to `CAMP\Layers\<path>` in the INI). A seeded settings file (the marine_simulation demo) sets the default false and names the one layer to show. A hidden `GridMap`/`OccupancyGrid` holds no subscription (`subscribe()`/`unsubscribe()` on `ItemVisibleHasChanged`); `GridMap` also honours `range_mode`/`range_min`/`range_max` (the live layer's keys) so a seeded colour scale does not drift with each message's extents. `test_grid_layer_visibility` (offscreen, a real rclcpp node adopted by `ros::Node`; its harness must stop the `GraphThread` the wrapper does not own) and `test_grid_map_range` pin it.

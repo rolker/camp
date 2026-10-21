@@ -1279,6 +1279,54 @@ if(BUILD_TESTING)
   # pulls camp_map + marine_colormap transitively) plus the ROS deps the sonar layer
   # header needs, GDAL (RasterLayer's ctor opens GDAL), and the Qt Widgets/Positioning
   # the layers + QSettings/QApplication use.
+  ament_add_gtest(test_grid_layer_visibility
+    test/test_grid_layer_visibility.cpp
+  )
+  target_include_directories(test_grid_layer_visibility PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_grid_layer_visibility
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    nav_msgs
+    rclcpp
+    tf2_ros
+  )
+  target_link_libraries(test_grid_layer_visibility
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+    Qt5::Widgets
+    Qt5::Positioning
+    ${GDAL_LIBRARY}
+  )
+
+  ament_add_gtest(test_grid_map_range
+    test/test_grid_map_range.cpp
+  )
+  target_include_directories(test_grid_map_range PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_grid_map_range
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    rclcpp
+    tf2_ros
+  )
+  target_link_libraries(test_grid_map_range
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+  )
+
   ament_add_gtest(test_range_persist
     test/test_range_persist.cpp
   )
