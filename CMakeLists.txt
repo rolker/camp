@@ -119,6 +119,8 @@ set(SOURCES
     src/camp/orbitdetails.cpp
     src/camp/platform_manager/platform.cpp
     src/camp/platform_manager/platform_manager.cpp
+    src/camp/platform_manager/path_clear_monitor.cpp
+    src/camp/platform_manager/path_clear_policy.cpp
     src/camp/projectview.cpp
     src/camp/ros/node_thread.cpp
     src/camp/ros/ros_context.cpp

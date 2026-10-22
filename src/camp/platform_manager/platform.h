@@ -15,6 +15,7 @@ class NavSource;
 class MissionManager;
 class HelmManager;
 class RunningTasksOverlay;
+class PathClearMonitor;
 
 class Platform : public camp_ros::ROSWidget, public ShipTrack
 {
@@ -38,7 +39,8 @@ public:
 
 signals:
   void platformPosition(Platform* platform, QGeoCoordinate position);
-  void pathUpdated(std::vector<QPointF> path_local_points);
+  void pathUpdated(std::vector<QGeoCoordinate> path_geopoints,
+                   std::vector<QPointF> path_local_points);
 
 
 public slots:
@@ -46,7 +48,11 @@ public slots:
   void aboutToUpdateNav();
   void updateSog(double sog);
   void updatePosition(QGeoCoordinate position);
-  void updatePath(std::vector<QPointF> path_local_points);
+  void updatePath(std::vector<QGeoCoordinate> path_geopoints,
+                  std::vector<QPointF> path_local_points);
+  /// Remove the drawn planned path (it no longer applies); see
+  /// PathClearMonitor for when.
+  void clearPath(QString reason);
 
 protected:
   void hoverEnterEvent(QGraphicsSceneHoverEvent * event) override;
@@ -87,6 +93,10 @@ private:
   std::vector<QPointF> path_local_points_;
 
   RunningTasksOverlay* running_tasks_overlay_ = nullptr;
+
+  /// Decides when the drawn path stops applying (piloting mode, mission
+  /// tasks, staleness). GUI thread only.
+  PathClearMonitor* path_clear_monitor_ = nullptr;
 
 };
 
