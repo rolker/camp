@@ -635,6 +635,32 @@ if(BUILD_TESTING)
     Qt5::Widgets
   )
 
+  # Planned-path clearing (received_global_plan is only ever replaced by its
+  # publisher): the pure decision, and the GUI-thread adapter Platform uses.
+  ament_add_gtest(test_path_clear_policy
+    test/test_path_clear_policy.cpp
+    src/camp/platform_manager/path_clear_policy.cpp
+  )
+  target_include_directories(test_path_clear_policy PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+
+  ament_add_gtest(test_path_clear_monitor
+    test/test_path_clear_monitor.cpp
+    src/camp/platform_manager/path_clear_monitor.cpp
+    src/camp/platform_manager/path_clear_policy.cpp
+  )
+  target_include_directories(test_path_clear_monitor PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  ament_target_dependencies(test_path_clear_monitor
+    marine_nav_interfaces
+  )
+  target_link_libraries(test_path_clear_monitor
+    Qt5::Core
+    Qt5::Test
+  )
+
   # AIS unknown speed/course must not render as a number (uninitialised cog,
   # and int() of NaN, both surfaced as huge values in the hover label)
   ament_add_gtest(test_ais_contact_state
