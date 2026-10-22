@@ -239,6 +239,23 @@ coverage of the Map model's insert/remove/reorder paths).
   centre; with Qt's default `NoAnchor` the top-left point stays fixed and the
   restored centre moved by half the size change (~1.7 km observed). Don't remove
   it; `test_view_resize_anchor` and `check_project_view_resize_anchor` guard it.
+- **A platform's planned path is cleared by CAMP, not by its publisher.**
+  `<ns>/received_global_plan` is only ever replaced, so `Platform` asks a
+  `PathClearMonitor` (`src/camp/platform_manager/path_clear_monitor.{h,cpp}`,
+  GUI thread) wrapping the pure `camp::PathClearPolicy` (`path_clear_policy.h`,
+  rules documented there, pinned by `test_path_clear_policy` /
+  `test_path_clear_monitor`). Inputs are signals CAMP already had, no new
+  subscriptions: `HelmManager::pilotingModeUpdated` (the heartbeat's
+  `piloting_mode`, emitted on the ROS thread, so connect it queued) and
+  `RunningTasksView::tasksUpdated` (`marine/status/mission_tasks`). It clears
+  on autonomous -> standby/manual, at once on navigation end (empty current
+  task or task list), after a grace on a task change with no new path, and on
+  a 30 s heartbeat silence. Tunables, seconds, QSettings group `Platform`:
+  `pathTaskChangeGraceSeconds` (5), `pathStaleHeartbeatSeconds` (30, 0 = off),
+  `pathMaxAgeSeconds` (0 = off; keep it off by default, a single survey line
+  is published once and stays valid for its whole run). Never clear a path on
+  a heartbeat that merely repeats the mode, and never re-arm the grace on
+  repeated feedback (feedback streams many times a second).
 - **QSettings store name:** the deployed app must call
   `setOrganizationName("UNH-CCOMJHC")` / `setApplicationName("CCOMAutonomousMissionPlanner")`
   in `main.cpp` — otherwise it persists to "Unknown Organization" and splits its
