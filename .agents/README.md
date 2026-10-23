@@ -256,6 +256,22 @@ coverage of the Map model's insert/remove/reorder paths).
   is published once and stays valid for its whole run). Never clear a path on
   a heartbeat that merely repeats the mode, and never re-arm the grace on
   repeated feedback (feedback streams many times a second).
+- **Platform tracks are cleared on request only: `~/clear_tracks`.** Each
+  `NavSource` keeps two hours of track (`Platform` calls
+  `setHistoryDuration(7200)`). `PlatformManager` offers `std_srvs/Trigger`
+  `~/clear_tracks` — `/camp/clear_tracks` as `camp_launch.py` and the
+  `marine_simulation` demo start CAMP (node `camp`, root namespace) — and the
+  **Settings > Clear tracks** menu action does the same. Both clear every
+  platform's nav sources through the pure `camp::clearTrackHistory`
+  (`src/camp/platform_manager/track_clear.{h,cpp}`, pinned by
+  `test_track_clear`), which keeps the latest valid location and the latest
+  heading so the platform's icon stays drawn. The response message counts what
+  went (`cleared N track points from S nav sources on P platforms`, also
+  logged). The service callback runs on the executor thread and defers its
+  response: the clear is queued to the GUI thread, which sends the response,
+  so the executor never blocks on the GUI. Nothing clears tracks
+  automatically (a position jump does not); the sim demo calls the service on
+  its whole-demo reset.
 - **QSettings store name:** the deployed app must call
   `setOrganizationName("UNH-CCOMJHC")` / `setApplicationName("CCOMAutonomousMissionPlanner")`
   in `main.cpp` — otherwise it persists to "Unknown Organization" and splits its
