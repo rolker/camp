@@ -121,6 +121,7 @@ set(SOURCES
     src/camp/platform_manager/platform_manager.cpp
     src/camp/platform_manager/path_clear_monitor.cpp
     src/camp/platform_manager/path_clear_policy.cpp
+    src/camp/platform_manager/track_clear.cpp
     src/camp/projectview.cpp
     src/camp/ros/node_thread.cpp
     src/camp/ros/ros_context.cpp
@@ -661,6 +662,20 @@ if(BUILD_TESTING)
   target_link_libraries(test_path_clear_monitor
     Qt5::Core
     Qt5::Test
+  )
+
+  # Clearing a platform's drawn track (clear_tracks service, Settings > Clear
+  # tracks): what is removed and what is kept so the platform stays drawn.
+  ament_add_gtest(test_track_clear
+    test/test_track_clear.cpp
+    src/camp/platform_manager/track_clear.cpp
+  )
+  target_include_directories(test_track_clear PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  target_link_libraries(test_track_clear
+    Qt5::Core
+    Qt5::Positioning
   )
 
   # AIS unknown speed/course must not render as a number (uninitialised cog,
