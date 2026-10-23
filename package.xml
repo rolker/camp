@@ -30,6 +30,7 @@
   <depend>marine_nav_interfaces</depend>
   <depend>marine_nav_tasks</depend>
 
+  <depend>std_srvs</depend>
   <!-- <depend>sound_play</depend> -->
   <depend>tf2</depend>
   <depend>tf2_geometry_msgs</depend>

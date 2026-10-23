@@ -33,6 +33,11 @@ public:
 
   void setColor(QColor color);
 
+  /// Clear the drawn track, keeping the latest location and heading so the
+  /// platform stays on the map (camp::clearTrackHistory). GUI thread only.
+  /// Returns the number of samples removed.
+  std::size_t clearTrack();
+
 signals:
   void beforeNavUpdate();
   void sog(double sog);

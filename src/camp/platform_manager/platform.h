@@ -5,6 +5,7 @@
 #include "ship_track.h"
 #include "marine_interfaces/msg/platform_list.hpp"
 #include "nav_msgs/msg/path.hpp"
+#include "platform_manager/track_clear.h"
 
 namespace Ui
 {
@@ -36,6 +37,10 @@ public:
   HelmManager* helmManager() const;
 
   void onNodeUpdated() override;
+
+  /// Clear the drawn track of every nav source (NavSource::clearTrack).
+  /// GUI thread only.
+  camp::TrackClearCount clearTracks();
 
 signals:
   void platformPosition(Platform* platform, QGeoCoordinate position);

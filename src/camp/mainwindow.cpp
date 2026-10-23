@@ -725,6 +725,11 @@ void MainWindow::on_actionShowTail_triggered()
     emit project->showTail(m_ui->actionShowTail->isChecked());
 }
 
+void MainWindow::on_actionClearTracks_triggered()
+{
+    m_ui->platformManager->clearTracks();
+}
+
 void MainWindow::onROSConnected(bool connected)
 {
     //m_ui->rosDetails->setEnabled(connected);

@@ -226,6 +226,7 @@
      <string>Setti&amp;ngs</string>
     </property>
     <addaction name="actionShowTail"/>
+    <addaction name="actionClearTracks"/>
     <addaction name="actionFollow"/>
    </widget>
    <addaction name="menu_File"/>
@@ -363,6 +364,14 @@
    </property>
    <property name="text">
     <string>Show tail</string>
+   </property>
+  </action>
+  <action name="actionClearTracks">
+   <property name="text">
+    <string>Clear tracks</string>
+   </property>
+   <property name="toolTip">
+    <string>Clear every platform's track (as the clear_tracks service does)</string>
    </property>
   </action>
   <action name="actionFollow">

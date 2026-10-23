@@ -183,6 +183,20 @@ void Platform::updateProjectedPoints()
     ns.second->updateProjectedPoints();
 }
 
+camp::TrackClearCount Platform::clearTracks()
+{
+  camp::TrackClearCount count;
+  count.platforms = 1;
+  prepareGeometryChange();
+  for(auto ns: m_nav_sources)
+  {
+    count.sources++;
+    count.points += ns.second->clearTrack();
+  }
+  GeoGraphicsItem::update();
+  return count;
+}
+
 void Platform::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
 {
   updateLabel();

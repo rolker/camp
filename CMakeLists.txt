@@ -27,6 +27,7 @@ find_package(marine_nav_tasks REQUIRED)
 
 find_package(qt_gui_cpp REQUIRED)
 find_package(rosgraph_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(rqt_gui_cpp REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -214,6 +215,7 @@ ament_target_dependencies(CCOMAutonomousMissionPlanner
     marine_nav_tasks
 
     rclcpp
+    std_srvs
     tf2
     tf2_geometry_msgs
     tf2_ros
