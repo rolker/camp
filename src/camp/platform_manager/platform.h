@@ -64,6 +64,11 @@ protected:
   void hoverLeaveEvent(QGraphicsSceneHoverEvent * event) override;
 
 private:
+  /// The hull (ship outline, or the triangle when zoomed out): a closed path,
+  /// filled and outlined by paint().
+  QPainterPath hullPath() const;
+  /// The planned path (received_global_plan) as a polyline, drawn as a line.
+  QPainterPath plannedPath() const;
   void updateLabel();
   void setColor(QColor color);
   void subscribeToPathTopic();

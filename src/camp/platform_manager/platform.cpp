@@ -7,6 +7,7 @@
 #include "running_tasks/running_tasks_view.h"
 #include "helm_manager/helm_manager.h"
 #include "platform_manager/path_clear_monitor.h"
+#include "platform_manager/platform_icon.h"
 
 #include <QDebug>
 
@@ -54,18 +55,18 @@ QRectF Platform::boundingRect() const
 
 void Platform::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
 {
-  painter->save();
-  QPen p;
-  p.setCosmetic(true);
-  p.setColor(m_color);
-  p.setWidth(4);
-  painter->setPen(p);
-  painter->drawPath(shape());
-  painter->restore();
-
+  camp::paintPlatformIcon(painter, hullPath(), plannedPath(), m_color);
 }
 
 QPainterPath Platform::shape() const
+{
+  // Hit-testing and boundingRect cover both the hull and the planned path.
+  QPainterPath ret = hullPath();
+  ret.addPath(plannedPath());
+  return ret;
+}
+
+QPainterPath Platform::hullPath() const
 {
   QPainterPath ret;
   if(!m_nav_sources.empty())
@@ -100,17 +101,19 @@ QPainterPath Platform::shape() const
       drawShipOutline(ret, location.location, heading.heading, half_length - m_reference_x, half_width - m_reference_y, half_width + m_reference_y, half_length + m_reference_x);
     }
   }
+  return ret;
+}
 
+QPainterPath Platform::plannedPath() const
+{
+  QPainterPath path;
   if(!path_local_points_.empty())
   {
-    QPainterPath path;
     path.moveTo(path_local_points_.front());
     for(auto p: path_local_points_)
       path.lineTo(p);
-    ret.addPath(path);
   }
-
-  return ret;
+  return path;
 }
 
 void Platform::update(const marine_interfaces::msg::Platform& platform)

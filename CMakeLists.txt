@@ -119,6 +119,7 @@ set(SOURCES
     src/camp/orbit.cpp
     src/camp/orbitdetails.cpp
     src/camp/platform_manager/platform.cpp
+    src/camp/platform_manager/platform_icon.cpp
     src/camp/platform_manager/platform_manager.cpp
     src/camp/platform_manager/path_clear_monitor.cpp
     src/camp/platform_manager/path_clear_policy.cpp
