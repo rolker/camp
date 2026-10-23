@@ -8,6 +8,22 @@ namespace camp
 namespace map
 {
 
+/// (field 2026-10-23) Where a top-level layer stacks among its siblings in the
+/// Layers list, bottom to top. A new top-level layer is placed at the TOP of its
+/// own class — above every layer of its class or a lower one, below every layer of
+/// a higher class — instead of on top of everything, so a raster that is
+/// discovered late cannot bury a vector overlay that was discovered early (the
+/// demo's depth contour under the CUBE's grid). Within a class, newest is on top.
+/// Placement happens only when the layer is inserted (or its class is set): a
+/// drag-reorder in the Layers tab goes through Map::setMapItemParent() with an
+/// explicit row and is never undone. See Map::placeInDrawClass().
+enum class DrawClass
+{
+  Background = 0,  ///< basemap tiles (MapTiles) and charts / opened rasters (RasterLayer)
+  Raster = 1,      ///< data rasters: ROS grids, live coverage, GGGS tile-sets
+  Vector = 2,      ///< everything drawn as geometry; the default for a Layer
+};
+
 // Base class for map layers.
 class Layer: public MapItem
 {
@@ -39,7 +55,16 @@ public:
   /// the markers managers deleting cleared/expired markers) share this path.
   void removeFromMap();
 
+  /// This layer's draw class (DrawClass::Vector unless a subclass set another).
+  DrawClass drawClass() const { return draw_class_; }
+
 protected:
+  /// Sets the draw class and, if this is a top-level layer, re-places it at the
+  /// top of that class (Map::placeInDrawClass). Subclasses call it from their
+  /// constructor: the MapItem constructor has already inserted the layer on top
+  /// of the list by then, and a virtual could not be asked from there.
+  void setDrawClass(DrawClass draw_class);
+
   /// [camp#90] Called by removeFromMap() (the "Remove" action and any
   /// programmatic detach), but NOT on app shutdown — which destroys layers
   /// without going through removeFromMap, so persisted layers survive a normal
@@ -59,6 +84,7 @@ protected:
 
 private:
   bool removable_ = true;
+  DrawClass draw_class_ = DrawClass::Vector;
 
 };
 

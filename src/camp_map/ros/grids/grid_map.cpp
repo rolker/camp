@@ -35,6 +35,7 @@ std::pair<double, double> colourRange(double data_min, double data_max,
 GridMap::GridMap(MapItem* parent, Node* node, QString topic):
   Layer(parent, node, topic), topic_(topic.toStdString())
 {
+  setDrawClass(map::DrawClass::Raster);   // below markers / polygons, whenever discovered
   qRegisterMetaType<GridMapLayerData>("GridMapLayerData");
   qRegisterMetaType<GridMapData>("GridMapData");
 

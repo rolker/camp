@@ -22,6 +22,7 @@ namespace map
   class MapItem;
   class TopLevelItem;
   class LayerList;
+  class Layer;
 
 /// Implements a model to use with Model/View widgets
 /// and provides a QGraphicsScene for viewing
@@ -72,6 +73,14 @@ public:
   /// If row is 0, default, the item is added at the top of the list.
   /// If row is -1, the item is added at the end of the list.
   void setMapItemParent(MapItem* child_item, MapItem* parent_item, int row = 0);
+
+  /// (field 2026-10-23) Moves a top-level layer to the top of its DrawClass:
+  /// directly below the lowest sibling of a higher class, or to the very top when
+  /// there is none (map.cpp has the tie-break for orders a drag has mixed). A layer that is not a direct child of the top-level LayerList
+  /// is left alone. Only the given layer moves, so an order the operator made by
+  /// dragging in the Layers tab is kept; it is reported to views as a row move.
+  /// Called by Layer on insertion and from Layer::setDrawClass().
+  void placeInDrawClass(Layer* layer);
 
   /// Sets context menu items for given index
   void contextMenuFor(QMenu* menu, const QModelIndex& index);

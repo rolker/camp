@@ -1351,6 +1351,39 @@ if(BUILD_TESTING)
     ${GDAL_LIBRARY}
   )
 
+  # (field 2026-10-23) Top-level layers stack by draw class (background < raster <
+  # vector) whatever their discovery order, newest on top within a class, and a
+  # Layers-tab drag is never undone (Map::placeInDrawClass). Covers the real layer
+  # types too — GridMap/OccupancyGrid/Markers/Polygon on an adopted rclcpp node, as
+  # test_grid_layer_visibility does — so it links camp_map_ros and the same deps.
+  ament_add_gtest(test_layer_draw_class
+    test/test_layer_draw_class.cpp
+  )
+  target_include_directories(test_layer_draw_class PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_layer_draw_class
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    nav_msgs
+    rclcpp
+    tf2_ros
+    visualization_msgs
+  )
+  target_link_libraries(test_layer_draw_class
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+    Qt5::Widgets
+    Qt5::Positioning
+    Qt5::Test
+    ${GDAL_LIBRARY}
+  )
+
   ament_add_gtest(test_grid_map_range
     test/test_grid_map_range.cpp
   )

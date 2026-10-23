@@ -18,6 +18,7 @@ namespace grids
 OccupancyGrid::OccupancyGrid(MapItem* parent, Node* node, QString topic)
   : Layer(parent, node, topic), topic_(topic.toStdString())
 {
+  setDrawClass(map::DrawClass::Raster);   // below markers / polygons, whenever discovered
   qRegisterMetaType<OccupancyGridData>("OccupancyGridData");
   qRegisterMetaType<nav_msgs::msg::OccupancyGrid>("nav_msgs::msg::OccupancyGrid");
 

@@ -32,6 +32,8 @@ RasterLayer::RasterLayer(map::MapItem* parentItem, const QString& filename):
   map::Layer(parentItem, QFileInfo(filename).fileName()),
   filename_(filename)
 {
+  // Charts and Background Manager > Open raster: the bottom, with the basemaps.
+  setDrawClass(map::DrawClass::Background);
   if(GDALGetDriverCount() == 0)
     GDALAllRegister();
   // [camp#63] Default scalar ramp is viridis (the renderer defaults to grayscale).

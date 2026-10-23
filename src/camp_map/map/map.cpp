@@ -337,6 +337,71 @@ void Map::setMapItemParent(MapItem* child_item, MapItem* parent_item, int row)
   }
 }
 
+namespace
+{
+// A top-level child that is not a Layer stacks with the vector overlays.
+DrawClass drawClassOf(const MapItem* item)
+{
+  auto* layer = dynamic_cast<const Layer*>(item);
+  return layer ? layer->drawClass() : DrawClass::Vector;
+}
+} // namespace
+
+void Map::placeInDrawClass(Layer* layer)
+{
+  if(!layer)
+    return;
+  auto* layers = qgraphicsitem_cast<LayerList*>(layer->parentMapItem());
+  if(!layers)
+    return;
+
+  // Render order, bottom first; the model shows it reversed (see index()).
+  const auto siblings = layers->childMapItems();
+  const int current = siblings.indexOf(layer);
+  if(current < 0)
+    return;
+  const DrawClass draw_class = layer->drawClass();
+
+  // The slot is directly below `above`, the lowest higher-class sibling. Normally
+  // the classes are contiguous and that is also above every lower-class sibling.
+  // After a drag has mixed them, prefer the lowest higher-class sibling that sits
+  // above the highest lower-class one (so a vector dragged under the basemap does
+  // not drag new rasters under it too); when there is none, still never cover a
+  // higher class (so a basemap overlay dragged to the top does not lift new
+  // rasters over the vectors).
+  int highest_lower = -1;
+  for(int i = 0; i < siblings.size(); i++)
+    if(siblings[i] != layer && drawClassOf(siblings[i]) < draw_class)
+      highest_lower = i;
+  int above_index = -1;
+  for(int i = highest_lower+1; i < siblings.size() && above_index < 0; i++)
+    if(siblings[i] != layer && drawClassOf(siblings[i]) > draw_class)
+      above_index = i;
+  for(int i = 0; i < siblings.size() && above_index < 0; i++)
+    if(siblings[i] != layer && drawClassOf(siblings[i]) > draw_class)
+      above_index = i;
+  MapItem* above = above_index >= 0 ? siblings[above_index] : nullptr;
+
+  // Destination as a model row before the move: just under `above` in the list,
+  // or row 0 (the top). beginMoveRows refuses a move onto the current position.
+  const int n = siblings.size();
+  const int source_row = n-1-current;
+  const int destination_row = above ? n-above_index : 0;
+  auto parent_index = index(layers);
+  if(!beginMoveRows(parent_index, source_row, source_row, parent_index, destination_row))
+    return;
+  // stackBefore() only ever moves an item down, so an item that has to go up is
+  // first lifted to the top by re-adding it (as setMapItemParent does).
+  if(!above || current < above_index)
+  {
+    layer->setParentItem(nullptr);
+    layer->setParentItem(layers);
+  }
+  if(above)
+    layer->stackBefore(above);
+  endMoveRows();
+}
+
 void Map::contextMenuFor(QMenu* menu, const QModelIndex& index)
 {
   auto map_item = reinterpret_cast<MapItem*>(index.internalPointer());
