@@ -666,6 +666,21 @@ if(BUILD_TESTING)
     Qt5::Test
   )
 
+  # Platform icon painting: the hull is filled with the boat colour at half
+  # alpha with a black band just inside the coloured outline (so a boat stands
+  # out on any background) without growing; the planned path stays a line.
+  ament_add_gtest(test_platform_icon
+    test/test_platform_icon.cpp
+    src/camp/platform_manager/platform_icon.cpp
+  )
+  target_include_directories(test_platform_icon PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  target_link_libraries(test_platform_icon
+    Qt5::Core
+    Qt5::Gui
+  )
+
   # Clearing a platform's drawn track (clear_tracks service, Settings > Clear
   # tracks): what is removed and what is kept so the platform stays drawn.
   ament_add_gtest(test_track_clear
