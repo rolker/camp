@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <QMenu>
 #include <QAction>
+#include <QPointer>
 #include <QSettings>
 #include <tuple>
 
@@ -518,9 +519,12 @@ void GridMap::contextMenu(QMenu* menu)
   ramp->setEnabled(style.enabled);
   connect(ramp, &QAction::triggered, this, [this]()
   {
+    // The dialog runs its own exec() loop, in which this layer can be removed and
+    // deleted (deleteLater): the live callback must not reach a freed GridMap.
+    QPointer<GridMap> self(this);
     raster::showOpacityRangeDialog(
       nullptr, "Bathymetry quality", bathymetryStyle().ramp,
-      [this](const raster::OpacityRamp& r) { setQualityRamp(r); });
+      [self](const raster::OpacityRamp& r) { if(self) self->setQualityRamp(r); });
   });
   QAction* shade = menu->addAction("Hill shading");
   shade->setCheckable(true);
