@@ -229,3 +229,38 @@ Nothing was built or run (no Jazzy here, CAMP is not on Rolling or Qt 6). Each c
 - [x] (suggestion) `PythonExpression` on the raw `hide_left_panel` value — `launch/camp_launch.py:36` (deferred: a launch file cannot be exercised here). Proposed issue: "camp_launch.py builds a PythonExpression from the raw hide_left_panel launch argument, so a value containing a quote breaks the expression and the launch fails. Pass the flag through a condition instead (IfCondition on the argument, or a fixed choice of 'true'/'false'), and check the demo's and operator_ui_launch.py's use of it."
 
 Suites: none run (no Jazzy); the full pass and CI are left to the host.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-01 09:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-249 at `0a0ffc2`
+**Base**: origin/jazzy
+**Depth**: Deep (reason: whole-diff classification as round 1, ~4,900 lines across 53 files; threading and lifetime in a GUI with an open crash issue, CAMP#215)
+**Must-fix**: 1 | **Suggestions**: 5
+**Round**: 2 | **Ship**: recommended — round 2: 1 mechanical must-fix (prev 4), not rising; fix and ship rather than another full round
+
+Specialists: lead compile reading of the eight fix commits; Claude adversarial (fresh subagent); cross-model: codex complete, gemini failed again (headless mode auto-denied a Bash tool call, empty response). Static analysis: not run usefully (no compile_commands; cppcheck has no Qt configuration here). Nothing built or run; CI after the push is the first compile.
+
+Compile reading (Qt 5, Jazzy), by commit:
+- `00e2bd2`: compiles. `map::Layer::removeFromMap()` is public (`map/layer.h:56`); `ros::Layer : public map::Layer` and `GridLayer : public ros::Layer`, so the call on `GridLayer*` resolves; the cast is the pre-existing `qgraphicsitem_cast<GridLayer*>` (GridLayer has its own `Type`). The body runs `onRemovedFromMap()` (no override under `ros/`), `Map::setMapItemParent(this, nullptr)` (beginRemoveRows/setParentItem(nullptr)/endRemoveRows), `scene()->removeItem`, `deleteLater()`. The loop iterates the QList copy `childItems()` returns; nothing after the loop touches a removed layer, and `gridLayer()` cannot find a detached one. `connect(this, &GridMap::newGridData, this, &GridMap::updateGrid)` is an auto connection emitted from the QtConcurrent worker, so queued to the GUI thread. No other raw delete or out-of-model removal of a MapItem in the import (`placeInDrawClass`'s re-parent is inside beginMoveRows/endMoveRows, reviewed in round 1).
+- `7301050`: compiles. `isDefaultStartIndex() const`, `void convertToDefaultStartIndex()` (non-const, called on the worker's local) and `setStartIndex(const Index&)` are in GridMap.hpp at every tag 2.0.0 to 2.5.0 and on ANYbotics/grid_map `jazzy` (rosdistro's jazzy release branch); `GridMap(const GridMap&) = default`. The copy in `renderBathymetry` is taken only when `!isDefaultStartIndex()`. The new test calls only `flatGrid`/`demoStyle`/`renderBathymetry`/grid_map and Qt (`camp_map_ros`, `grid_map_ros`, Qt5::Gui linked); its layout `((i+2)%5, (j+1)%3)` matches `getBufferIndexFromIndex` and the quadrant copy in `convertToDefaultStartIndex`, so the pixel-for-pixel expectation with hill shade on follows. See the must-fix for the unvalidated input.
+- `050600c`: compiles; `QImage::isNull()`.
+- `97dd4fc`: compiles. `GridMapData` is `Q_DECLARE_METATYPE`d and `qRegisterMetaType`d in the constructor; a `std::string` member keeps it default-constructible and copyable. `MapItem::setStatus(const QString&)`; `const char* + QString` is fine (no `QT_NO_CAST_FROM_ASCII`). The status returns to `[grid_map_msgs/msg/GridMap]` on the next `updateGrid` with an empty `problem`; failures that return false (no conversion, no layers, no transform) leave it as it was.
+- `bf5e579`: compiles; `mutex_` is taken after `Layer::readSettings()` returns, so a `setVisible` → `itemChange` cannot deadlock; `visible_` is the atomic mirror.
+- `dee5579`: compiles; no test stores a Manual ramp.
+- `dde7347`: compiles; `<QPointer>` included; `if(self)` / `self->` work on a const `QPointer` copy; `showOpacityRangeDialog` takes `std::function<void(const OpacityRamp&)>`.
+- `3712867`: compiles. `rclcpp::init` always runs before the check (main.cpp order), so `rclcpp::shutdown()` acts on an initialised context (rclcpp `jazzy` `utilities.cpp`: `context->shutdown(reason)` then uninstalls signal handlers; returns bool). `QApplication` is constructed before the check and destroyed on `return 2`. `cmake -P cmake/check_hide_left_panel.cmake`: OK.
+No eight-commit change breaks the five follow-ups or a field test: no test counts children or expects synchronous deletion; `test_grid_layer_visibility` never has a message, so the new readSettings render does not start. No new cross-thread access.
+
+### Findings
+- [ ] (must-fix) The unwrap trusts the message: `fromMessage` copies `outer/inner_start_index` unchecked and never checks layer matrix sizes against `info` (its own TODO). `convertToDefaultStartIndex` never throws (`getIndexFromBufferIndex(start, size, start)` is always 0), so the `catch(std::out_of_range)` is dead; a start index outside [0, size) gives a negative Eigen block, and a layer smaller than `getSize()` reads out of range, on the worker thread, which is #215-shaped. Before 7301050 the bathymetry path checked sizes (`bathymetry_render.cpp:170`) before touching data. Before converting, check the start index is in [0, size) and every layer's rows/cols equal `getSize()`, else set `problem` (same guard before the copy in `renderBathymetry`); fix the comments and the unreachable "bad buffer start index" text. — `src/camp_map/ros/grids/grid_map.cpp:251` / `bathymetry_render.cpp:151`
+- [ ] (suggestion) In bathymetry mode a message with no layers (or that fails conversion) still returns false and leaves the last composite up with a clean status; route it through `problem` too. Pre-existing path, so a refinement. — `src/camp_map/ros/grids/grid_map.cpp:200`
+- [ ] (suggestion) The palette index clamp is not NaN-safe: with `hi - lo` below ~7e-37 the float `scale` is inf and a cell at exactly `lo` gives `0 * inf = NaN`, then `static_cast<size_t>(NaN)` indexes `lut`. Practically unreachable for depths; `t = t > 0 ? (t < 255 ? t : 255) : 0` closes it. — `src/camp_map/ros/grids/bathymetry_render.cpp:231`
+- [ ] (suggestion) The in-place unwrap converts every layer of the message (one full matrix copy each) though only the colour and quality layers are read. — `src/camp_map/ros/grids/grid_map.cpp:253`
+- [ ] (suggestion) The manual says the path clears after 30 s with nothing heard, but the stale timeout arms only after the first heartbeat (`heartbeat_seen_`); say so. — `docs/camp_user_manual.md:90`
+- [ ] (suggestion) The plan still describes the two-vector queued signal and ROS-thread projection; 000e35f ships geopoints only, projected on the GUI thread. Update the plan text. — `.agent/work-plans/issue-249/plan.md:62`
+
+Excluded as settled with the owner: the `PythonExpression` launch argument, the path-clear attribution orderings, the `~/clear_tracks` start-up race, the dialog allowing lo = 0 (all raised again by codex). Noted, not a finding: a GridLayer removed within one event-loop turn of its creation can still run its deferred `readSettings()` while awaiting deleteLater (harmless).
