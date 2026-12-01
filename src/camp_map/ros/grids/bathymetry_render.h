@@ -93,9 +93,11 @@ std::uint32_t compositePixel(const marine_colormap::Rgba& colour, float shade,
 
 /// Render the composite of `grid` into `image` (Format_ARGB32, sized to the grid, the
 /// same pixel orientation the plain renderer uses: x = size.x - 1 - row, y = column).
-/// `lo`/`hi` are the colour range the palette is stretched over (lo < hi). Returns
-/// false (image untouched) when the colour layer is missing; a missing quality layer
-/// renders every cell as worst case.
+/// `lo`/`hi` are the colour range the palette is stretched over (lo < hi). A grid
+/// whose circular buffer does not start at (0, 0) (one moved with GridMap::move())
+/// is rendered from an unwrapped copy, so the caller may unwrap it first to save
+/// the copy. Returns false (image untouched) when the colour layer is missing; a
+/// missing quality layer renders every cell as worst case.
 bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& style,
                       const marine_colormap::Palette& palette, double lo, double hi,
                       QImage& image);

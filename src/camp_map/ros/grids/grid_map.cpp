@@ -12,6 +12,7 @@
 #include "../../raster/opacity_range_dialog.h"
 #include <QColor>
 #include <set>
+#include <stdexcept>
 #include <QMenu>
 #include <QAction>
 #include <QSettings>
@@ -239,6 +240,18 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
       min_value = max_value = 0.0;   // nothing finite yet: an empty, transparent image
     std::tie(min_value, max_value) = colourRange(min_value, max_value, range_mode,
                                                  range_lo, range_hi);
+    // renderBathymetry reads the raw storage: unwrap a moved (circular-buffer) grid
+    // here, in place on this worker's own copy, so it need not copy the whole grid.
+    try
+    {
+      grid_map.convertToDefaultStartIndex();
+    }
+    catch(const std::out_of_range& ex)
+    {
+      RCLCPP_WARN_STREAM_THROTTLE(node->get_logger(), clock, 5000,
+        "GridMap on " << topic_ << ": " << ex.what());
+      return false;
+    }
     GridMapLayerData composite;
     composite.layer_name = "bathymetry";
     composite.range = std::make_pair(min_value, max_value);

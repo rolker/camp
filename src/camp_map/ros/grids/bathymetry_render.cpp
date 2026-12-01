@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <stdexcept>
 
 namespace camp
 {
@@ -143,6 +144,23 @@ bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& styl
 {
   if(!grid.exists(style.colour_layer))
     return false;
+  // The loops below read the Eigen storage directly, which is in unwrapped order
+  // only at the default start index. A grid moved with GridMap::move() (and kept so
+  // by GridMapRosConverter::fromMessage) is a circular buffer: render an unwrapped
+  // copy, or the picture is shifted and the hill shade shows a seam at the wrap.
+  if(!grid.isDefaultStartIndex())
+  {
+    grid_map::GridMap unwrapped(grid);
+    try
+    {
+      unwrapped.convertToDefaultStartIndex();
+    }
+    catch(const std::out_of_range&)
+    {
+      return false;   // a start index outside the grid
+    }
+    return renderBathymetry(unwrapped, style, palette, lo, hi, image);
+  }
   const grid_map::Matrix& z = grid.get(style.colour_layer);
   const bool have_quality = grid.exists(style.quality_layer);
   const grid_map::Matrix* u = have_quality ? &grid.get(style.quality_layer) : nullptr;

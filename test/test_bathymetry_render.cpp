@@ -248,6 +248,43 @@ TEST(BathymetryRender, OrientationMatchesThePlainRenderer)
   EXPECT_EQ(image.pixel(0, 0), deep);
 }
 
+TEST(BathymetryRender, AMovedGridIsDrawnAsTheSameGridUnwrapped)
+{
+  // GridMapRosConverter::fromMessage keeps a moved grid's circular-buffer start
+  // index. The composite must be exactly that of the same cells stored unwrapped.
+  const marine_colormap::Palette* viridis = marine_colormap::find_palette("viridis");
+  ASSERT_NE(viridis, nullptr);
+  const BathymetryStyle s = demoStyle();   // hill shade on: a wrap would show a seam
+  grid_map::GridMap unwrapped = flatGrid(5, 3, -44.4f, 0.1f);
+  grid_map::Matrix& z = unwrapped.get("elevation");
+  grid_map::Matrix& u = unwrapped.get("uncertainty");
+  for(int i = 0; i < 5; ++i)
+    for(int j = 0; j < 3; ++j)
+    {
+      z(i, j) = -59.4f + 2.0f * static_cast<float>(i * 3 + j);   // every cell differs
+      u(i, j) = 0.1f + 0.2f * static_cast<float>(i);
+    }
+  // The same cells in a buffer that starts at (2, 1): unwrapped (i, j) is stored at
+  // ((i + 2) % 5, (j + 1) % 3), as grid_map's getBufferIndexFromIndex has it.
+  grid_map::GridMap moved = flatGrid(5, 3, 0.0f, 0.0f);
+  for(int i = 0; i < 5; ++i)
+    for(int j = 0; j < 3; ++j)
+    {
+      moved.get("elevation")((i + 2) % 5, (j + 1) % 3) = z(i, j);
+      moved.get("uncertainty")((i + 2) % 5, (j + 1) % 3) = u(i, j);
+    }
+  moved.setStartIndex(grid_map::Index(2, 1));
+  ASSERT_FALSE(moved.isDefaultStartIndex());
+  QImage want;
+  ASSERT_TRUE(renderBathymetry(unwrapped, s, *viridis, -59.4, -29.4, want));
+  QImage got;
+  ASSERT_TRUE(renderBathymetry(moved, s, *viridis, -59.4, -29.4, got));
+  ASSERT_EQ(got.size(), want.size());
+  for(int y = 0; y < want.height(); ++y)
+    for(int x = 0; x < want.width(); ++x)
+      EXPECT_EQ(got.pixel(x, y), want.pixel(x, y)) << x << "," << y;
+}
+
 TEST(BathymetryRender, GreyAndFadedCellsMatchTheQualityMapping)
 {
   // renderBathymetry inlines the S-44 allowance and the steep ramp for speed; a grey
