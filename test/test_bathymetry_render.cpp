@@ -248,6 +248,44 @@ TEST(BathymetryRender, OrientationMatchesThePlainRenderer)
   EXPECT_EQ(image.pixel(0, 0), deep);
 }
 
+TEST(BathymetryRender, GreyAndFadedCellsMatchTheQualityMapping)
+{
+  // renderBathymetry inlines the S-44 allowance and the steep ramp for speed; a grey
+  // cell and a faded cell must come out as qualityRatio + qualityStyle + compositePixel
+  // say. One step of 255 is allowed per channel for float evaluation order.
+  const marine_colormap::Palette* viridis = marine_colormap::find_palette("viridis");
+  ASSERT_NE(viridis, nullptr);
+  BathymetryStyle s = demoStyle();
+  s.hillshade = false;
+  // -44 is half way up a -59 to -29 range: LUT entry 128, as in the in-spec test
+  const float elevation = -44.0f;
+  const float depth = s.water_surface - elevation;
+  const float allowed = camp::raster::allowedUncertainty(s.ramp, depth);
+  const marine_colormap::Rgba colour = viridis->sample(128.0f / 255.0f);
+  // q = 1.5: half way to grey, opaque; q = 3: grey, half way through the fade
+  for(const float multiple : {1.5f, 3.0f})
+  {
+    const float u = multiple * allowed;
+    QImage image;
+    ASSERT_TRUE(renderBathymetry(flatGrid(4, 3, elevation, u), s, *viridis, -59.0, -29.0, image));
+    const std::uint32_t want =
+      compositePixel(colour, 1.0f, qualityStyle(qualityRatio(u, depth, s.ramp), s));
+    for(int y = 0; y < image.height(); ++y)
+      for(int x = 0; x < image.width(); ++x)
+      {
+        const std::uint32_t got = image.pixel(x, y);
+        EXPECT_NEAR(static_cast<double>(alphaOf(got)), static_cast<double>(alphaOf(want)), 1.0)
+          << "q " << multiple << " at " << x << "," << y;
+        EXPECT_NEAR(static_cast<double>(redOf(got)), static_cast<double>(redOf(want)), 1.0)
+          << "q " << multiple << " at " << x << "," << y;
+        EXPECT_NEAR(static_cast<double>(greenOf(got)), static_cast<double>(greenOf(want)), 1.0)
+          << "q " << multiple << " at " << x << "," << y;
+        EXPECT_NEAR(static_cast<double>(blueOf(got)), static_cast<double>(blueOf(want)), 1.0)
+          << "q " << multiple << " at " << x << "," << y;
+      }
+  }
+}
+
 TEST(BathymetryRender, ASlopeFacingTheLightIsBrighterThanOneFacingAway)
 {
   const marine_colormap::Palette* grayscale = marine_colormap::find_palette("grayscale");
