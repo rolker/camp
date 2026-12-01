@@ -137,3 +137,13 @@ The plan is well aimed. The checklist targets the real hazards, the stacking ari
 - [ ] Note in checklist item 3 that `geoToPixel` calls `mapFromScene` on GUI-owned items from the ROS thread, and consider computing the local points in `updatePath`.
 - [ ] Record the `~/clear_tracks` race as formal and practically unreachable; fix it with the service-handle callback form or accept it.
 - [ ] In the decision-2 evidence, add `respawn=True` in `operator_ui_launch.py` and the status of gitcloud's launch files.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 09:29 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: plan
+**Decision**: proceed
+
+The plan review's verdict was needs-work (2 medium, 4 low), all small plan edits. Asked: "Proceed to implementation with F1 to F6 as corrections (the user manual is updated in a docs-only commit; the `~/clear_tracks` race is recorded as accepted; F4 is considered in the review), or send the plan back for a rewrite first?" Owner's answer: "Proceed with the corrections (Recommended)". The six findings are quoted in the implement handoff: a re-shown OccupancyGrid shows its stale pre-hide picture, as before (not empty); `docs/camp_user_manual.md` is updated for the operator-facing additions; `return 2` from `main` tears down through `ROSLink`'s destructor; `geoToPixel` on the ROS thread may write GUI-owned state; the `~/clear_tracks` start-up race is formal only and accepted; an unknown `--` argument under `respawn=True` loops every 5 s, and the field server's launch files were not checked.
