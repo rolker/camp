@@ -5,6 +5,7 @@
 #include "ship_track.h"
 #include "marine_interfaces/msg/platform_list.hpp"
 #include "nav_msgs/msg/path.hpp"
+#include "platform_manager/track_clear.h"
 
 namespace Ui
 {
@@ -15,6 +16,7 @@ class NavSource;
 class MissionManager;
 class HelmManager;
 class RunningTasksOverlay;
+class PathClearMonitor;
 
 class Platform : public camp_ros::ROSWidget, public ShipTrack
 {
@@ -36,9 +38,14 @@ public:
 
   void onNodeUpdated() override;
 
+  /// Clear the drawn track of every nav source (NavSource::clearTrack).
+  /// GUI thread only.
+  camp::TrackClearCount clearTracks();
+
 signals:
   void platformPosition(Platform* platform, QGeoCoordinate position);
-  void pathUpdated(std::vector<QPointF> path_local_points);
+  void pathUpdated(std::vector<QGeoCoordinate> path_geopoints,
+                   std::vector<QPointF> path_local_points);
 
 
 public slots:
@@ -46,13 +53,22 @@ public slots:
   void aboutToUpdateNav();
   void updateSog(double sog);
   void updatePosition(QGeoCoordinate position);
-  void updatePath(std::vector<QPointF> path_local_points);
+  void updatePath(std::vector<QGeoCoordinate> path_geopoints,
+                  std::vector<QPointF> path_local_points);
+  /// Remove the drawn planned path (it no longer applies); see
+  /// PathClearMonitor for when.
+  void clearPath(QString reason);
 
 protected:
   void hoverEnterEvent(QGraphicsSceneHoverEvent * event) override;
   void hoverLeaveEvent(QGraphicsSceneHoverEvent * event) override;
 
 private:
+  /// The hull (ship outline, or the triangle when zoomed out): a closed path,
+  /// filled and outlined by paint().
+  QPainterPath hullPath() const;
+  /// The planned path (received_global_plan) as a polyline, drawn as a line.
+  QPainterPath plannedPath() const;
   void updateLabel();
   void setColor(QColor color);
   void subscribeToPathTopic();
@@ -87,6 +103,10 @@ private:
   std::vector<QPointF> path_local_points_;
 
   RunningTasksOverlay* running_tasks_overlay_ = nullptr;
+
+  /// Decides when the drawn path stops applying (piloting mode, mission
+  /// tasks, staleness). GUI thread only.
+  PathClearMonitor* path_clear_monitor_ = nullptr;
 
 };
 

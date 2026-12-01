@@ -27,6 +27,7 @@ find_package(marine_nav_tasks REQUIRED)
 
 find_package(qt_gui_cpp REQUIRED)
 find_package(rosgraph_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(rqt_gui_cpp REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -118,7 +119,11 @@ set(SOURCES
     src/camp/orbit.cpp
     src/camp/orbitdetails.cpp
     src/camp/platform_manager/platform.cpp
+    src/camp/platform_manager/platform_icon.cpp
     src/camp/platform_manager/platform_manager.cpp
+    src/camp/platform_manager/path_clear_monitor.cpp
+    src/camp/platform_manager/path_clear_policy.cpp
+    src/camp/platform_manager/track_clear.cpp
     src/camp/projectview.cpp
     src/camp/ros/node_thread.cpp
     src/camp/ros/ros_context.cpp
@@ -211,6 +216,7 @@ ament_target_dependencies(CCOMAutonomousMissionPlanner
     marine_nav_tasks
 
     rclcpp
+    std_srvs
     tf2
     tf2_geometry_msgs
     tf2_ros
@@ -404,6 +410,7 @@ set(CAMP_MAP_ROS_SOURCES
     src/camp_map/ros/geometry/geometry_manager.cpp
     src/camp_map/ros/geometry/polygon.cpp
     src/camp_map/ros/graph_thread.cpp
+    src/camp_map/ros/grids/bathymetry_render.cpp
     src/camp_map/ros/grids/grid_layer.cpp
     src/camp_map/ros/grids/grid_manager.cpp
     src/camp_map/ros/grids/grid_map.cpp
@@ -632,6 +639,61 @@ if(BUILD_TESTING)
   target_link_libraries(test_running_tasks_model
     Qt5::Core
     Qt5::Widgets
+  )
+
+  # Planned-path clearing (received_global_plan is only ever replaced by its
+  # publisher): the pure decision, and the GUI-thread adapter Platform uses.
+  ament_add_gtest(test_path_clear_policy
+    test/test_path_clear_policy.cpp
+    src/camp/platform_manager/path_clear_policy.cpp
+  )
+  target_include_directories(test_path_clear_policy PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+
+  ament_add_gtest(test_path_clear_monitor
+    test/test_path_clear_monitor.cpp
+    src/camp/platform_manager/path_clear_monitor.cpp
+    src/camp/platform_manager/path_clear_policy.cpp
+  )
+  target_include_directories(test_path_clear_monitor PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  ament_target_dependencies(test_path_clear_monitor
+    marine_nav_interfaces
+  )
+  target_link_libraries(test_path_clear_monitor
+    Qt5::Core
+    Qt5::Test
+  )
+
+  # Platform icon painting: the hull is filled with the boat colour at half
+  # alpha with a black band just inside the coloured outline (so a boat stands
+  # out on any background) without growing; the planned path stays a line.
+  ament_add_gtest(test_platform_icon
+    test/test_platform_icon.cpp
+    src/camp/platform_manager/platform_icon.cpp
+  )
+  target_include_directories(test_platform_icon PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  target_link_libraries(test_platform_icon
+    Qt5::Core
+    Qt5::Gui
+  )
+
+  # Clearing a platform's drawn track (clear_tracks service, Settings > Clear
+  # tracks): what is removed and what is kept so the platform stays drawn.
+  ament_add_gtest(test_track_clear
+    test/test_track_clear.cpp
+    src/camp/platform_manager/track_clear.cpp
+  )
+  target_include_directories(test_track_clear PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  target_link_libraries(test_track_clear
+    Qt5::Core
+    Qt5::Positioning
   )
 
   # AIS unknown speed/course must not render as a number (uninitialised cog,
@@ -911,6 +973,25 @@ if(BUILD_TESTING)
     COMMAND ${CMAKE_COMMAND}
       -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_project_view_resize_anchor.cmake)
+
+  # --hide-left-panel: the left column snapped shut for one run, nothing of it
+  # saved. MainWindow cannot be constructed in a gtest, so the test drives a plain
+  # QMainWindow + QSplitter through the same camp::collapseFirstPane() that
+  # MainWindow::hideLeftPanel() calls; check_hide_left_panel guards that call and
+  # that main() wires the option to it.
+  ament_add_gtest(test_left_panel
+    test/test_left_panel.cpp
+  )
+  target_include_directories(test_left_panel PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+  )
+  target_link_libraries(test_left_panel
+    Qt5::Widgets
+  )
+  add_test(NAME check_hide_left_panel
+    COMMAND ${CMAKE_COMMAND}
+      -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_hide_left_panel.cmake)
 
   ament_add_gtest(test_background_persistence
     test/test_background_persistence.cpp
@@ -1260,6 +1341,113 @@ if(BUILD_TESTING)
   # pulls camp_map + marine_colormap transitively) plus the ROS deps the sonar layer
   # header needs, GDAL (RasterLayer's ctor opens GDAL), and the Qt Widgets/Positioning
   # the layers + QSettings/QApplication use.
+  ament_add_gtest(test_grid_layer_visibility
+    test/test_grid_layer_visibility.cpp
+  )
+  target_include_directories(test_grid_layer_visibility PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_grid_layer_visibility
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    nav_msgs
+    rclcpp
+    tf2_ros
+  )
+  target_link_libraries(test_grid_layer_visibility
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+    Qt5::Widgets
+    Qt5::Positioning
+    ${GDAL_LIBRARY}
+  )
+
+  # (field 2026-10-23) Top-level layers stack by draw class (background < raster <
+  # vector) whatever their discovery order, newest on top within a class, and a
+  # Layers-tab drag is never undone (Map::placeInDrawClass). Covers the real layer
+  # types too — GridMap/OccupancyGrid/Markers/Polygon on an adopted rclcpp node, as
+  # test_grid_layer_visibility does — so it links camp_map_ros and the same deps.
+  ament_add_gtest(test_layer_draw_class
+    test/test_layer_draw_class.cpp
+  )
+  target_include_directories(test_layer_draw_class PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_layer_draw_class
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    nav_msgs
+    rclcpp
+    tf2_ros
+    visualization_msgs
+  )
+  target_link_libraries(test_layer_draw_class
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+    Qt5::Widgets
+    Qt5::Positioning
+    Qt5::Test
+    ${GDAL_LIBRARY}
+  )
+
+  ament_add_gtest(test_grid_map_range
+    test/test_grid_map_range.cpp
+  )
+  target_include_directories(test_grid_map_range PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_grid_map_range
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    rclcpp
+    tf2_ros
+  )
+  target_link_libraries(test_grid_map_range
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+  )
+
+  # [camp 2b2e44d] The bathymetry composite of a ROS GridMap layer: quality mapping,
+  # hill shade, pixel composition, the renderer on a synthetic grid (orientation, NaN
+  # handling, the 1000 x 1000 timing bench) and the settings round trip. Pure: no ROS
+  # node, no GL, QImage only.
+  ament_add_gtest(test_bathymetry_render
+    test/test_bathymetry_render.cpp
+  )
+  target_include_directories(test_bathymetry_render PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  ament_target_dependencies(test_bathymetry_render
+    geometry_msgs
+    grid_map_ros
+    marine_autonomy
+    marine_colormap
+    marine_interfaces
+    marine_tiled_raster_store
+    rclcpp
+    tf2_ros
+  )
+  target_link_libraries(test_bathymetry_render
+    camp_map_ros
+    Qt5::Core
+    Qt5::Gui
+  )
+
   ament_add_gtest(test_range_persist
     test/test_range_persist.cpp
   )

@@ -248,6 +248,7 @@ SonarLiveCacheLayer::SonarLiveCacheLayer(MapItem* parent, Node* node,
   Layer(parent, node, "Live Coverage [" + base_namespace + "]"),
   base_namespace_(base_namespace.toStdString())
 {
+  setDrawClass(map::DrawClass::Raster);   // below markers / polygons, whenever discovered
   // Cache dir: <base>/<sanitized source ns>, base defaults to AppDataLocation but
   // is operator-overridable (ADR-0006 D2 / #117 no-hardcoded-defaults).
   QSettings settings;

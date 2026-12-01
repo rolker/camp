@@ -16,20 +16,15 @@ namespace grids
 {
 
 OccupancyGrid::OccupancyGrid(MapItem* parent, Node* node, QString topic)
-  : Layer(parent, node, topic)
+  : Layer(parent, node, topic), topic_(topic.toStdString())
 {
+  setDrawClass(map::DrawClass::Raster);   // below markers / polygons, whenever discovered
   qRegisterMetaType<OccupancyGridData>("OccupancyGridData");
   qRegisterMetaType<nav_msgs::msg::OccupancyGrid>("nav_msgs::msg::OccupancyGrid");
 
   connect(this, &OccupancyGrid::occupancyGridUpdated, this, &OccupancyGrid::updateOccupancyGrid);
 
-  rclcpp::QoS qos(1);
-  qos.durability_best_available();
-
-  // Initialize the subscription to the occupancy grid topic
-  subscription_ = node->node()->create_subscription<nav_msgs::msg::OccupancyGrid>(
-      topic.toStdString(), qos,
-      std::bind(&OccupancyGrid::occupancyGridCallback, this, std::placeholders::_1));
+  subscribe();
 
   setStatus("[nav_msgs/msg/OccupancyGrid]");
   // [camp#208] Seed the visibility mirror from real state. A QGraphicsItem is
@@ -88,11 +83,36 @@ const QVector<QRgb>& costmapColorTable()
 
 }  // namespace
 
+void OccupancyGrid::subscribe()
+{
+  if(subscription_ || !node_ || !node_->node())
+    return;
+  rclcpp::QoS qos(1);
+  qos.durability_best_available();
+  subscription_ = node_->node()->create_subscription<nav_msgs::msg::OccupancyGrid>(
+      topic_, qos,
+      std::bind(&OccupancyGrid::occupancyGridCallback, this, std::placeholders::_1));
+}
+
+void OccupancyGrid::unsubscribe()
+{
+  subscription_.reset();
+}
+
 QVariant OccupancyGrid::itemChange(GraphicsItemChange change, const QVariant& value)
 {
-  // [camp#208] GUI thread: mirror visibility for the ROS callback to read.
+  // [camp#208] GUI thread: mirror visibility for the ROS callback to read. The
+  // subscription lives only while shown (see GridMap): a hidden costmap is not
+  // received and copied for nothing.
   if(change == ItemVisibleHasChanged)
-    visible_.store(value.toBool(), std::memory_order_relaxed);
+  {
+    const bool shown = value.toBool();
+    visible_.store(shown, std::memory_order_relaxed);
+    if(shown)
+      subscribe();
+    else
+      unsubscribe();
+  }
   return Layer::itemChange(change, value);
 }
 

@@ -191,7 +191,8 @@ to get `node_`/`transform_buffer_` + an `onNodeUpdated()` hook.
   non-raster layer) and its persisted schema.
 - `src/camp/autonomousvehicleproject.{h,cpp}` — the mission model + chart
   load/persistence/depth.
-- `src/camp_map/map/map.{h,cpp}` + `map/layer.{h,cpp}` — the layer model.
+- `src/camp_map/map/map.{h,cpp}` + `map/layer.{h,cpp}` — the layer model,
+  including the draw-class stacking (`DrawClass`, `Map::placeInDrawClass`).
 - `src/camp/geographicsitem.{h,cpp}` — `geoToPixel` / `metresPerPixel` (the
   scene shim every overlay uses).
 - `src/camp/roslink.{cpp,h}` + `src/camp/ros/ros_client.h` — ROS node lifecycle.
@@ -217,6 +218,19 @@ coverage of the Map model's insert/remove/reorder paths).
 
 ## Common Pitfalls
 
+- **`--hide-left-panel` is the executable's only option, and it is not
+  remembered.** It collapses `mainSplitter`'s first pane (the whole left column:
+  logo, ROS link, platforms, mission and layer trees) for that run, through
+  `camp::collapseFirstPane()` (`src/camp/left_panel.h`), applied in `main()`
+  before `show()`; `camp_launch.py` exposes it as `hide_left_panel:=true` and
+  the `marine_simulation` demo passes it. It stays unremembered only because
+  CAMP persists no splitter state (`QMainWindow::saveState()` covers toolbars
+  and docks, not splitters). Persisting `mainSplitter` would make the option
+  stick on the next start; `check_hide_left_panel` fails on any
+  `mainSplitter->saveState()`/`sizes()` read in `mainwindow.cpp`, and
+  `test_left_panel` pins that `saveState()` is byte-identical across a collapse.
+  An unknown `--option` is refused with exit 2, not opened as a background.
+
 - **Map view restore and resize (camp#90, camp#242):** `MainWindow` restores
   `MainWindow/mapScale` and `MainWindow/mapCenter` on a `QTimer::singleShot(0)`
   after `restoreGeometry()`, at the window's pre-maximize size. `ProjectView`
@@ -226,6 +240,39 @@ coverage of the Map model's insert/remove/reorder paths).
   centre; with Qt's default `NoAnchor` the top-left point stays fixed and the
   restored centre moved by half the size change (~1.7 km observed). Don't remove
   it; `test_view_resize_anchor` and `check_project_view_resize_anchor` guard it.
+- **A platform's planned path is cleared by CAMP, not by its publisher.**
+  `<ns>/received_global_plan` is only ever replaced, so `Platform` asks a
+  `PathClearMonitor` (`src/camp/platform_manager/path_clear_monitor.{h,cpp}`,
+  GUI thread) wrapping the pure `camp::PathClearPolicy` (`path_clear_policy.h`,
+  rules documented there, pinned by `test_path_clear_policy` /
+  `test_path_clear_monitor`). Inputs are signals CAMP already had, no new
+  subscriptions: `HelmManager::pilotingModeUpdated` (the heartbeat's
+  `piloting_mode`, emitted on the ROS thread, so connect it queued) and
+  `RunningTasksView::tasksUpdated` (`marine/status/mission_tasks`). It clears
+  on autonomous -> standby/manual, at once on navigation end (empty current
+  task or task list), after a grace on a task change with no new path, and on
+  a 30 s heartbeat silence. Tunables, seconds, QSettings group `Platform`:
+  `pathTaskChangeGraceSeconds` (5), `pathStaleHeartbeatSeconds` (30, 0 = off),
+  `pathMaxAgeSeconds` (0 = off; keep it off by default, a single survey line
+  is published once and stays valid for its whole run). Never clear a path on
+  a heartbeat that merely repeats the mode, and never re-arm the grace on
+  repeated feedback (feedback streams many times a second).
+- **Platform tracks are cleared on request only: `~/clear_tracks`.** Each
+  `NavSource` keeps two hours of track (`Platform` calls
+  `setHistoryDuration(7200)`). `PlatformManager` offers `std_srvs/Trigger`
+  `~/clear_tracks` — `/camp/clear_tracks` as `camp_launch.py` and the
+  `marine_simulation` demo start CAMP (node `camp`, root namespace) — and the
+  **Settings > Clear tracks** menu action does the same. Both clear every
+  platform's nav sources through the pure `camp::clearTrackHistory`
+  (`src/camp/platform_manager/track_clear.{h,cpp}`, pinned by
+  `test_track_clear`), which keeps the latest valid location and the latest
+  heading so the platform's icon stays drawn. The response message counts what
+  went (`cleared N track points from S nav sources on P platforms`, also
+  logged). The service callback runs on the executor thread and defers its
+  response: the clear is queued to the GUI thread, which sends the response,
+  so the executor never blocks on the GUI. Nothing clears tracks
+  automatically (a position jump does not); the sim demo calls the service on
+  its whole-demo reset.
 - **QSettings store name:** the deployed app must call
   `setOrganizationName("UNH-CCOMJHC")` / `setApplicationName("CCOMAutonomousMissionPlanner")`
   in `main.cpp` — otherwise it persists to "Unknown Organization" and splits its
@@ -323,3 +370,9 @@ coverage of the Map model's insert/remove/reorder paths).
 Read this guide and the relevant ADRs before modifying the scene, layer, depth,
 or ROS-link subsystems. Verify any documentation claim against the source before
 relying on it.
+
+### Discovered ROS layers (field 2026-10-21)
+
+- **ROS layers CAMP discovers start visible unless `RosLayers/default_visible` is false** (`camp_map/ros/layer.cpp`): the managers make a layer of every GridMap/OccupancyGrid/marker topic and every `coverage_catalog`, and `map::Layer::readSettings` reads `visible`/`opacity` under `MapItem/<itemID>` (`CAMP/Layers/` + the topic for a grid; QSettings collapses the doubled slash to `CAMP\Layers\<path>` in the INI). A seeded settings file (the marine_simulation demo) sets the default false and names the one layer to show. A hidden `GridMap`/`OccupancyGrid` holds no subscription (`subscribe()`/`unsubscribe()` on `ItemVisibleHasChanged`); `GridMap` also honours `range_mode`/`range_min`/`range_max` (the live layer's keys) so a seeded colour scale does not drift with each message's extents. `test_grid_layer_visibility` (offscreen, a real rclcpp node adopted by `ros::Node`; its harness must stop the `GraphThread` the wrapper does not own) and `test_grid_map_range` pin it.
+- **A `GridMap` layer can render as bathymetry** (`camp_map/ros/grids/bathymetry_render.h`, `render_mode=bathymetry` in its `MapItem` group; context menu "Render as bathymetry"): ONE composite from the message's `elevation` and `uncertainty` layers instead of one image per layer, colour over the pinned range, quality as a grey-out then an alpha fade against the survey standard (`q = uncertainty / sqrt(a^2 + (b*depth)^2)`, `depth = water_surface - elevation`; the same `OpacityRamp` + dialog as the live layer, its "transparent" point is where the fade ends), hill shade under it. Pure functions, pinned by `test_bathymetry_render` (50 ms for 1e6 cells unoptimised). The per-layer child `GridLayer`s a mode switch no longer produces are deleted on the next render, or the old pixmaps would stay under the composite. Design: `docs/bathymetry_render_design.md`.
+- **Top-level layers stack by draw class, not by discovery order** (field 2026-10-23; `map/layer.h` `DrawClass`, `Map::placeInDrawClass()` in `map/map.cpp`): `Background < Raster < Vector`. A new top-level layer goes to the TOP of its own class — newest on top within a class, never over a higher class — so a GridMap discovered after a MarkerArray no longer buries it (the Ocean Discovery Day depth contour under the CUBE grid). Classes: `MapTiles` and `RasterLayer` (charts, Background Manager > Open raster) are Background; `GridMap`, `OccupancyGrid`, `SonarLiveCacheLayer` (live coverage) and `GggsTileLayer` are Raster; everything else — `Markers`, `Polygon`, `VectorLayer`, the plain AIS / Collision Monitor / Boat Footprint layers, and any non-Layer child — is Vector, the default. A new raster-like layer type must call `setDrawClass(map::DrawClass::Raster)` (or Background) in its constructor: the `MapItem` constructor has already inserted the layer on top by then, and a virtual cannot be asked from a base constructor, so the setter re-places it as a model row move (`beginMoveRows`, so `rowsAboutToBeRemoved` owners do not see a removal). Placement runs only on insertion; a Layers-tab drag goes through `Map::setMapItemParent()` with an explicit row and is never undone — a later insertion moves only the new layer. After a drag has mixed the classes, a new layer goes directly under the lowest higher-class layer that sits above every lower-class one, else under the lowest higher-class layer anywhere (so a basemap overlay dragged to the top does not lift new rasters over the vectors). This orders siblings inside the `LayerList` (all z 0) only: platforms and their nav-source tracks (z 6), mission items (z 3) and the measuring tool (z 10) parent to the Map root (`originAnchor()`), outside the `LayerList` (z 0), and stay above every layer as before; AIS contacts and collision zones live inside their Vector layers. `test_layer_draw_class` pins it, including the demo end to end through topic discovery.

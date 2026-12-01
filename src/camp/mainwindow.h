@@ -31,6 +31,10 @@ signals:
     void throttleUpdated(double throttle);
 
 public slots:
+    // Start this run with the left panel (logo, ROS link, platforms, mission and
+    // layer trees) snapped shut; see left_panel.h. Not persisted: the next start
+    // opens it as the operator last left it.
+    void hideLeftPanel();
     void open(QString const &fname);
     void openBackground(QString const &fname);
     void setWorkspace(QString const &dir);
@@ -72,6 +76,7 @@ private slots:
     void on_treeView_customContextMenuRequested(const QPoint &pos);
 
     void on_actionShowTail_triggered();
+    void on_actionClearTracks_triggered();
     void on_actionFollow_triggered();
 
     void on_speedLineEdit_editingFinished();

@@ -31,7 +31,18 @@ public:
     return Type;
   }
 
+  /// The QSettings key (bool, default true) a DISCOVERED ROS layer starts from when its own
+  /// MapItem group carries no `visible` key: the managers make a layer of every topic they
+  /// see, so a settings file that wants a predefined display (the marine_simulation demo:
+  /// one grid visible, everything else hidden) sets this false and lists the exceptions.
+  /// Only a layer directly under the layer list counts: a child of a ROS layer (a GridMap's
+  /// GridLayer, a Markers' namespace) follows its parent.
+  static const char* defaultVisibleKey();
+  static bool discoveredLayersDefaultVisible();
+
 protected:
+  /// map::Layer's opacity and visibility, then the discovered-layer default above.
+  void readSettings() override;
   QPointF transformToWebMercator(const geometry_msgs::msg::Pose &pose, const std_msgs::msg::Header &header);
 
   QPointF frameOriginInWebMercator(const std_msgs::msg::Header &header);
