@@ -1333,14 +1333,12 @@ if(BUILD_TESTING)
     ${GDAL_LIBRARY}
   )
 
-  # [camp#142] Per-layer colormap range override persist/restore round-trip across
-  # ALL THREE raster layers (GggsTileLayer + RasterLayer in camp_map;
-  # SonarLiveCacheLayer in camp_map_ros). GL-free: the RangeModel is pure data and
-  # renderImage() is never called — only the public range API + read/writeSettings
-  # are exercised, so these RUN (not SKIP) in-container. Links camp_map_ros (which
-  # pulls camp_map + marine_colormap transitively) plus the ROS deps the sonar layer
-  # header needs, GDAL (RasterLayer's ctor opens GDAL), and the Qt Widgets/Positioning
-  # the layers + QSettings/QApplication use.
+  # (field 2026-10-21) Discovered ROS grid layers: RosLayers/default_visible for a
+  # top-level layer with no saved `visible`, and a GridMap / OccupancyGrid that holds
+  # a subscription only while shown (subscriber counts for shown, toggled and
+  # default-hidden layers). Offscreen Qt and a real rclcpp node adopted by ros::Node,
+  # so it links camp_map_ros, the ROS deps its headers need, GDAL and Qt
+  # Widgets/Positioning.
   ament_add_gtest(test_grid_layer_visibility
     test/test_grid_layer_visibility.cpp
   )
@@ -1400,6 +1398,8 @@ if(BUILD_TESTING)
     ${GDAL_LIBRARY}
   )
 
+  # (field 2026-10-21) A GridMap's colour range: the data extents in Auto mode, the
+  # pinned [lo, hi] in Manual mode (grids::colourRange, pure).
   ament_add_gtest(test_grid_map_range
     test/test_grid_map_range.cpp
   )
@@ -1448,6 +1448,14 @@ if(BUILD_TESTING)
     Qt5::Gui
   )
 
+  # [camp#142] Per-layer colormap range override persist/restore round-trip across
+  # ALL THREE raster layers (GggsTileLayer + RasterLayer in camp_map;
+  # SonarLiveCacheLayer in camp_map_ros). GL-free: the RangeModel is pure data and
+  # renderImage() is never called — only the public range API + read/writeSettings
+  # are exercised, so these RUN (not SKIP) in-container. Links camp_map_ros (which
+  # pulls camp_map + marine_colormap transitively) plus the ROS deps the sonar layer
+  # header needs, GDAL (RasterLayer's ctor opens GDAL), and the Qt Widgets/Positioning
+  # the layers + QSettings/QApplication use.
   ament_add_gtest(test_range_persist
     test/test_range_persist.cpp
   )
