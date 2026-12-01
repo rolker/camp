@@ -89,3 +89,51 @@ Asked: "Accept the review and go on to the plan, and how should the visible beha
 **Plan**: `.agent/work-plans/issue-249/plan.md` at `e3d9936`
 
 Import by `git merge --no-ff 2bdad83`, one whole-diff review (shared files at end state, then themes, checklist in the plan), two small follow-ups (CMake comment, drop the 400 ms bench assertion), evidence for the owner's two decisions in the plan; CI is the only build and test gate, the application is not run, and the pull request must not claim to fix CAMP#215.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-01 08:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #249 — Field import: camp (2026-10-23), layer stacking, path clearing, track clearing, grid visibility and range, bathymetry render, platform icon, hide-left-panel
+**Plan**: `.agent/work-plans/issue-249/plan.md` at `e3d9936`
+**Branch**: `feature/issue-249`
+
+Read against the field diff (`8d44eb8..2bdad83`, scratch clone) for `map.cpp`, `layer.cpp`, `grid_map.cpp`, `occupancy_grid.cpp`, `ros/layer.cpp`, `platform.cpp/.h`, `platform_manager.cpp/.h`, `main.cpp`, `roslink.cpp`, `mainwindow.cpp`, `test_bathymetry_render.cpp`, `CMakeLists.txt`, and the launch files under `~/project11/rolling/*/src` that start camp. Nothing was built or run.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One merge, two small follow-ups, defects as small commits or proposed issues; matches the owner's decisions. |
+| Issue alignment | Good | All seven themes, both owner decisions, the Qt 6 port note and CAMP#215 are covered. Serves: "None written down for this project (no goals document consulted)": `project_setting.sh doc project11 goals|design` confirms neither is set; not flagged. |
+| File targeting | Needs work | `docs/camp_user_manual.md` is missing (finding 2). |
+| Consequences | Needs work | Same: operator-visible features with no manual text. |
+| Principle alignment | Needs work | "Ask about what matters": the decision-1 evidence misstates what a re-shown OccupancyGrid shows (finding 1). "Know whether it works": the plan says plainly that the application is not run. |
+| ADR compliance | Good | ADR-0013 only. |
+| ROS conventions | Good | `~/clear_tracks` is node-private, `std_srvs/Trigger`, and the response is deferred. QoS depth 1 with `durability_best_available` is described correctly. |
+
+Checked and correct: the `placeInDrawClass` row arithmetic. Model row = n-1-render index, and the destination n-above_index is "just after `above`" in model order. When the layer sits below `above` (current < above_index), the final model row is n-above_index, render index above_index-1. Above it, the final row is n-above_index-1, render index above_index. Both agree with "lift then `stackBefore`". A move onto the current position is refused by `beginMoveRows` and returns early. The `--` launch evidence holds for this repository and the rolling checkouts. Follow-up A is CMake comments only. In follow-up B, `ms` is still used by `RecordProperty`, so dropping `EXPECT_LT` leaves no unused variable. The name `TheDemoGridRendersWellInsideItsPublishInterval` appears only in `test_bathymetry_render.cpp`. Both are safe to write without a compile. The CAMP#215 handling is honest: a possible but unproven contribution, with no claim to fix it.
+
+### Findings
+
+1. **[Principle alignment / owner decision 1]** (medium): The plan says "OccupancyGrid hidden then shown: it never kept a copy, so ... empty until the next publish". That is wrong. `OccupancyGrid::updateOccupancyGrid` keeps a child `QGraphicsPixmapItem` holding the last rendered image. The child hides and shows with its parent, so a re-shown costmap shows the picture from before it was hidden, stale and unmarked, until the next publish. It does so both before and after this change, because since camp#208 the hidden callback drops messages. GridMap is the same: its child `GridLayer` pixmaps reappear at once, and then `last_msg_` re-renders the same message. The behaviour delta the plan gives the owner is right (GridMap is now stale where it was current; OccupancyGrid has no change). Fix the OccupancyGrid wording to "stale pre-hide picture, as before", so the owner sees that a stale unmarked grid on re-show already existed for costmaps and is now extended to GridMaps.
+2. **[Consequences / file targeting]** (medium): `docs/camp_user_manual.md` ("Map overlays: Grids / costmaps", and the Live sonar coverage text with its menu items) documents operator-facing behaviour of the kind this import adds. The import adds Settings > Clear tracks, the GridMap menu items ("Colour range follows the data", "Render as bathymetry ...", "Quality ramp ...", "Hill shading"), hidden grids that are not received and are stale on re-show, `RosLayers/default_visible` and `--hide-left-panel`. The field diff does not touch the manual, and the plan's item 6 checks only `.agents/README.md` and the design note. Add a docs-only follow-up commit to the manual, which is safe without a compile, or record why not.
+3. **[Review checklist, main]** (low): Checklist item 4 says `return 2` comes "with no `rclcpp::shutdown()` (the process exits at once, acceptable, say so)". Both parts are wrong. `return` from `main` runs the destructors of `w` and `a`. `MainWindow` has already called `m_ui->rosLink->connectROS()`, which starts the node thread, and `~MainWindow` deletes `m_ui`, whose `ROSLink::~ROSLink` calls `rclcpp::shutdown()` and joins the thread. Restate the item as: teardown before `a.exec()`, with ROSLink shutting ROS down and the queued `rosConnected` never delivered. Check that this path is clean, and say so in the decision-2 text, without asserting that it is acceptable.
+4. **[Review checklist, path clear / CAMP#215]** (low): `geoToPixel` (`geographicsitem.cpp:29`) calls `parentItem()->mapFromScene()` on the ROS thread. That can compute and cache the GUI-owned parent's scene transform, so it may write as well as read GUI-thread state, which is stronger than "read platform state". `getGeoCoordinate` uses only `transform_buffer_` (tf2 Buffer, thread-safe). Note it that way in the checklist. Moving `geoToPixel` into `updatePath` on the GUI thread and emitting only geopoints is a small change that is exact in Qt 5, and the review should consider it as a follow-up. It is pre-existing and not a fix for #215, and the pull request must not claim it is one.
+5. **[Review checklist, `~/clear_tracks`]** (low): The race is confirmed, as a formal data race only. `clear_tracks_service_` is written on the GUI thread (`onNodeUpdated`, reached by the queued `nodeStarted`) just after `create_service` returns. `clearTracksCallback` copies it on an executor thread. A request that arrived before the assignment would get an empty weak pointer and no response. To reach it, a client has to discover the new service and send in the microseconds before the assignment, which in practice cannot happen. A second `nodeStarted` with a new node would also re-assign the pointer under a running callback. If the review wants it gone, rclcpp (Humble and later, so Jazzy) accepts a service callback of the form `(std::shared_ptr<rclcpp::Service<std_srvs::srv::Trigger>>, std::shared_ptr<rmw_request_id_t>, std::shared_ptr<Request>)`, which hands over the service handle and removes the read of the member. That change relies on overload resolution with nothing compiled locally, so CI must confirm it. Otherwise record it as accepted.
+6. **[Owner decision 2 evidence]** (low): `operator_ui_launch.py` starts `camp` with `respawn=True, respawn_delay=5`. An unknown `--` argument there would turn into a restart loop every 5 s, not a single failed start. Say so in the decision text. The launch-file sweep covered this repository and `~/project11/rolling`, but the field machines run gitcloud's `jazzy` launch files (the gitcloud demo is where `--hide-left-panel` comes from). Check those too, or say that they were not checked.
+
+### Summary
+
+The plan is well aimed. The checklist targets the real hazards, the stacking arithmetic checks out, both follow-ups are safe without a compile, and CAMP#215 is handled honestly. Two points should be fixed in the plan before the review runs: the OccupancyGrid account in the decision-1 evidence, and the user manual left out of the consequences. Four smaller corrections or additions concern the checklist and the decision-2 text.
+
+### Recommended Actions
+
+- [ ] Correct the decision-1 OccupancyGrid text: on re-show it shows the stale pre-hide picture, as before, not an empty layer.
+- [ ] Add `docs/camp_user_manual.md` to Files to Change and Consequences, as a docs-only follow-up, or record why not.
+- [ ] Restate checklist item 4 on `return 2`: destructors run, and `ROSLink::~ROSLink` shuts ROS down.
+- [ ] Note in checklist item 3 that `geoToPixel` calls `mapFromScene` on GUI-owned items from the ROS thread, and consider computing the local points in `updatePath`.
+- [ ] Record the `~/clear_tracks` race as formal and practically unreachable; fix it with the service-handle callback form or accept it.
+- [ ] In the decision-2 evidence, add `respawn=True` in `operator_ui_launch.py` and the status of gitcloud's launch files.
