@@ -27,10 +27,9 @@ Platform::Platform(QWidget* parent, QGraphicsItem *parentItem):
   m_ui->splitter->setStretchFactor(1, 1);  // runningTasksView
   setAcceptHoverEvents(true);
   setZValue(6.0);
-  // Queued across threads: register the argument types explicitly rather than
+  // Queued across threads: register the argument type explicitly rather than
   // rely on moc's automatic container registration.
   qRegisterMetaType<std::vector<QGeoCoordinate>>();
-  qRegisterMetaType<std::vector<QPointF>>();
   connect(this, &Platform::pathUpdated, this, &Platform::updatePath, Qt::QueuedConnection);
 
   // The planned path (received_global_plan) is only replaced, never cleared,
@@ -313,22 +312,24 @@ void Platform::subscribeToPathTopic()
 
 void Platform::pathCallback(const nav_msgs::msg::Path::SharedPtr msg)
 {
-  // ROS thread: build locals and hand them to the GUI thread, which owns
-  // path_geopoints_ / path_local_points_ (clearPath() runs there too).
+  // ROS thread: build the geographic points (tf2 buffer only) and hand them to
+  // the GUI thread, which owns path_geopoints_ / path_local_points_ (clearPath()
+  // runs there too) and projects them: geoToPixel() maps through the parent
+  // item (mapFromScene), GUI-owned state that must not be touched from here.
   std::vector<QGeoCoordinate> path_geopoints;
-  std::vector<QPointF> path_local_points;
-
-  // [#59 PR6] Chart-independent projection (Web-Mercator scene; anchored item).
+  path_geopoints.reserve(msg->poses.size());
   for(const auto& p: msg->poses)
-  {
     path_geopoints.push_back(getGeoCoordinate(p.pose, p.header));
-    path_local_points.push_back(geoToPixel(path_geopoints.back()));
-  }
-  emit pathUpdated(path_geopoints, path_local_points);
+  emit pathUpdated(path_geopoints);
 }
 
-void Platform::updatePath(std::vector<QGeoCoordinate> path_geopoints, std::vector<QPointF> path_local_points)
+void Platform::updatePath(std::vector<QGeoCoordinate> path_geopoints)
 {
+  // [#59 PR6] Chart-independent projection (Web-Mercator scene; anchored item).
+  std::vector<QPointF> path_local_points;
+  path_local_points.reserve(path_geopoints.size());
+  for(const auto& g: path_geopoints)
+    path_local_points.push_back(geoToPixel(g));
   prepareGeometryChange();
   path_geopoints_ = std::move(path_geopoints);
   path_local_points_ = std::move(path_local_points);

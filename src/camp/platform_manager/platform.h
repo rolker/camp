@@ -44,8 +44,7 @@ public:
 
 signals:
   void platformPosition(Platform* platform, QGeoCoordinate position);
-  void pathUpdated(std::vector<QGeoCoordinate> path_geopoints,
-                   std::vector<QPointF> path_local_points);
+  void pathUpdated(std::vector<QGeoCoordinate> path_geopoints);
 
 
 public slots:
@@ -53,8 +52,7 @@ public slots:
   void aboutToUpdateNav();
   void updateSog(double sog);
   void updatePosition(QGeoCoordinate position);
-  void updatePath(std::vector<QGeoCoordinate> path_geopoints,
-                  std::vector<QPointF> path_local_points);
+  void updatePath(std::vector<QGeoCoordinate> path_geopoints);
   /// Remove the drawn planned path (it no longer applies); see
   /// PathClearMonitor for when.
   void clearPath(QString reason);
