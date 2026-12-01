@@ -229,7 +229,9 @@ coverage of the Map model's insert/remove/reorder paths).
   stick on the next start; `check_hide_left_panel` fails on any
   `mainSplitter->saveState()`/`sizes()` read in `mainwindow.cpp`, and
   `test_left_panel` pins that `saveState()` is byte-identical across a collapse.
-  An unknown `--option` is refused with exit 2, not opened as a background.
+  An unknown `--option` is refused with exit 2, not opened as a background; the
+  check runs before `MainWindow` is constructed, so the refusal never starts (and
+  then tears down) `ROSLink`'s node thread.
 
 - **Map view restore and resize (camp#90, camp#242):** `MainWindow` restores
   `MainWindow/mapScale` and `MainWindow/mapCenter` on a `QTimer::singleShot(0)`

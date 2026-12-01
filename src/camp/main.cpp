@@ -48,27 +48,34 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationName("UNH-CCOMJHC");
     QCoreApplication::setOrganizationDomain("ccom.unh.edu");
     QCoreApplication::setApplicationName("CCOMAutonomousMissionPlanner");
-    MainWindow w;
-    w.setStyleSheet("QSplitter::handle{background: #8080A0;}");
 
     auto args = rclcpp::remove_ros_arguments(argc, argv);
 
-    // Options first, before the window is shown: --hide-left-panel collapses the
+    // Options first, before MainWindow is made: --hide-left-panel collapses the
     // left column for this run only (nothing of it is saved; see left_panel.h).
     // camp_launch.py's hide_left_panel argument and the marine_simulation demo
     // pass it. Anything else that starts with "--" is an unknown option and is
     // refused, rather than being tried as a file name and opened as a background.
+    // The refusal comes before MainWindow so that it never tears down a ROS node
+    // thread that is still starting (MainWindow's ROSLink starts one).
+    bool hide_left_panel = false;
     for(std::size_t i = 1; i < args.size(); i++)
     {
         if(args[i] == "--hide-left-panel")
-            w.hideLeftPanel();
+            hide_left_panel = true;
         else if(args[i].rfind("--", 0) == 0)
         {
             std::fprintf(stderr, "CCOMAutonomousMissionPlanner: unknown option %s "
                                  "(the only option is --hide-left-panel)\n", args[i].c_str());
+            rclcpp::shutdown();
             return 2;
         }
     }
+
+    MainWindow w;
+    w.setStyleSheet("QSplitter::handle{background: #8080A0;}");
+    if(hide_left_panel)
+        w.hideLeftPanel();
     w.show();
 
     for(std::size_t i = 1; i < args.size(); i++)
