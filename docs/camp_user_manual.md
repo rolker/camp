@@ -87,7 +87,9 @@ survey area, depth soundings, and the distance/cross-track readout.](images/camp
 - CAMP **removes the drawn path** once it no longer applies: when the boat leaves
   autonomous mode (standby, manual), when the mission's navigation ends, when the
   navigation task finishes or changes and no new path arrives within 5 s, or when
-  nothing (no heartbeat, no path) has been heard from the boat for 30 s. The times
+  nothing (no heartbeat, no path) has been heard from the boat for 30 s. That 30 s
+  check starts only once CAMP has heard a heartbeat from the boat: a path from a
+  boat that has never sent one is not cleared by it. The times
   can be changed in CAMP's settings file (group `Platform`:
   `pathTaskChangeGraceSeconds`, `pathStaleHeartbeatSeconds`, and
   `pathMaxAgeSeconds`, off by default).
