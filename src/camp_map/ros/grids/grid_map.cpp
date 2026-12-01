@@ -561,6 +561,11 @@ void GridMap::readSettings()
     range_model_.set_manual(range_min, range_max);
   else
     range_model_.reset();
+  // A latched grid that arrived before these settings were read was drawn with the
+  // defaults (plain, auto range): draw it again with what was just read. mutex_ is
+  // held (the locker above); a hidden layer renders nothing, as in gridMapCallback.
+  if(has_last_msg_ && visible_.load(std::memory_order_relaxed))
+    requestRenderLocked();
 }
 
 void GridMap::writeSettings()
