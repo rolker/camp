@@ -42,6 +42,9 @@ struct GridMapData
   std::vector<GridMapLayerData> layers;
   QPointF center;
   float meters_per_pixel = 1.0;
+  /// Non-empty when the message was placed but nothing could be drawn from it (the
+  /// bathymetry composite without its colour layer, say): why, for the layer status.
+  std::string problem;
 };
 
 class GridLayer;
@@ -102,6 +105,8 @@ private:
                       BathymetryStyle style);
   // Renders `data` with the `colormap_name` palette into `out`; returns false (no
   // emit) when the message can't be converted, has no layers, or has no transform.
+  // A bathymetry composite that cannot be made returns true with no layers and
+  // out.problem set, so the stale picture is cleared.
   bool renderToData(const grid_map_msgs::msg::GridMap &data, const std::string &colormap_name,
                     marine_colormap::RangeMode range_mode, float range_lo, float range_hi,
                     const BathymetryStyle &style, GridMapData &out);

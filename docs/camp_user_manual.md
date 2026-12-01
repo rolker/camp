@@ -133,7 +133,11 @@ Each boat gets a tab containing:
       depth, and the uncertainty judged against the survey standard. A cell to
       standard is full colour; up to twice the allowed uncertainty it fades to grey,
       and beyond that it fades toward a quarter opacity. A cell with no uncertainty
-      is drawn grey at a quarter opacity; a cell with no depth is not drawn.
+      is drawn grey at a quarter opacity; a cell with no depth is not drawn. A grid
+      with no `elevation` layer cannot be drawn this way: its picture is taken off the
+      map and the layer's status in the layer list reads *nothing drawn: no elevation
+      layer for bathymetry* until a message that has one arrives, or until you
+      uncheck *Render as bathymetry*.
     - *Quality ramp (survey standard)…* — the standard (by default IHO S-44 Order
       1a), or manual thresholds in metres, as for live coverage; its "transparent"
       point is where the fade ends.

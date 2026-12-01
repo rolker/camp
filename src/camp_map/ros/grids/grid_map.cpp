@@ -216,12 +216,17 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
   {
     // [camp 2b2e44d] One composite from the colour and quality layers; the
     // per-layer images are not made (a 1e6-cell grid every 0.5 s cannot afford them).
+    // A message the composite cannot be made from still returns true, with no
+    // layers and grid_data.problem set: updateGrid then takes the last picture off
+    // the map and says why in the layer's status, rather than leaving it up as if
+    // it were current.
     if(!grid_map.exists(style.colour_layer))
     {
       RCLCPP_WARN_STREAM_THROTTLE(node->get_logger(), clock, 5000,
         "GridMap on " << topic_ << " has no " << style.colour_layer
         << " layer to render as bathymetry");
-      return false;
+      grid_data.problem = "no " + style.colour_layer + " layer for bathymetry";
+      return true;
     }
     double min_value = std::numeric_limits<double>::max();
     double max_value = std::numeric_limits<double>::lowest();
@@ -250,13 +255,19 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
     {
       RCLCPP_WARN_STREAM_THROTTLE(node->get_logger(), clock, 5000,
         "GridMap on " << topic_ << ": " << ex.what());
-      return false;
+      grid_data.problem = "bathymetry not rendered (bad buffer start index)";
+      return true;
     }
     GridMapLayerData composite;
     composite.layer_name = "bathymetry";
     composite.range = std::make_pair(min_value, max_value);
     if(!renderBathymetry(grid_map, style, *palette, min_value, max_value, composite.grid_image))
-      return false;
+    {
+      RCLCPP_WARN_STREAM_THROTTLE(node->get_logger(), clock, 5000,
+        "GridMap on " << topic_ << ": the bathymetry image could not be made");
+      grid_data.problem = "bathymetry not rendered (image could not be made)";
+      return true;
+    }
     grid_data.layers.push_back(composite);
     return true;
   }
@@ -320,6 +331,13 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
 void GridMap::updateGrid(const GridMapData& data)
 {
   setWebMercatorPositionAndScale(data.center, data.meters_per_pixel);
+  // A render that drew nothing (data.problem) leaves `wanted` empty, so every child
+  // goes below and the reason shows in the Layers tree instead of a stale picture.
+  if(data.problem.empty())
+    setStatus("[grid_map_msgs/msg/GridMap]");
+  else
+    setStatus("[grid_map_msgs/msg/GridMap] nothing drawn: " +
+              QString::fromStdString(data.problem));
   std::set<QString> wanted;
   for(const auto& layer_data: data.layers)
   {
