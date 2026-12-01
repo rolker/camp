@@ -312,3 +312,17 @@ Logic: the guard refuses a start index outside [0, size) on either axis, an empt
 - [ ] (suggestion) Codex: on the feedback that adopts an unattributed path, the `done` flag is not evaluated, so a path whose adopting feedback already marks its task done is not scheduled for a clear if no further feedback arrives. Add this ordering to the deferred path-clear attribution issue text. — `src/camp/platform_manager/path_clear_policy.cpp:98`
 
 Excluded as settled with the owner or already deferred (raised again by codex): the `PythonExpression` launch argument, a message with no layers leaving the last picture up, the dialog allowing a Manual ramp lo = 0. Dropped: the shaded in-spec fast path forcing alpha 255 (recorded in the round-1 Implementation entry; marine_colormap palettes are opaque). Untracked cross-model files left in the records folder: `review-codex-findings.md`, `review-codex-prompt.md`, `review-gemini-findings.md`, `review-gemini-prompt.md`. CAMP#215 is not claimed as fixed.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 10:11 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: stop
+
+Round 3 of the pre-push review approved the branch (0 must-fix). Asked: "Push it and open the pull request to `jazzy`?", stating that nothing of CAMP has ever been compiled on this machine. Owner's answer: "wait until I install docker and we come up with a local CI". So the branch stays local and unpushed (head at this entry's parent, `d477ce2`) until a local Jazzy build of CAMP exists; resume with `--resume`, build and run the tests first, then re-ask publish.
+
+His two behaviour decisions, asked at the same checkpoint: grids subscribing only while shown: "Keep, track the stale case" (the latched grid that stays stale after a hide and show goes into the follow-up issue text); unknown `--` arguments refused with exit 2: "Keep exit 2".
+
+Follow-up issue text still to draft for his approval: path-clear attribution orderings (including the `done` flag on the adopting feedback); `PythonExpression` on the raw `hide_left_panel` value; a message with no layers or a failed conversion leaving the last picture up; validating a GridMap message before `fromMessage` in both modes; the latched-grid stale case after a hide and show; `clearTrackHistory` drawing one segment from the pre-clear fix; the quality-ramp dialog allowing lo = 0.
