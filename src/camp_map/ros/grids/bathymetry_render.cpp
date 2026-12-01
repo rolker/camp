@@ -173,6 +173,10 @@ bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& styl
     u = nullptr;
   if(image.width() != rows || image.height() != cols || image.format() != QImage::Format_ARGB32)
     image = QImage(rows, cols, QImage::Format_ARGB32);
+  // A grid too large for one QImage (or memory running out) gives a null image, whose
+  // scanLine() is nullptr: give up rather than write through it.
+  if(image.isNull())
+    return false;
   image.fill(Qt::transparent);
 
   // The palette sampled once into 256 entries, each with its luma: Palette::sample per
