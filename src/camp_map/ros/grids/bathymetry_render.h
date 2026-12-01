@@ -91,14 +91,22 @@ float hillshadeMultiplier(float dzdx, float dzdy, const BathymetryStyle& style);
 std::uint32_t compositePixel(const marine_colormap::Rgba& colour, float shade,
                              const QualityStyle& quality);
 
+/// True when `grid`'s storage agrees with its geometry: the circular-buffer start index
+/// is within [0, size) on both axes and every layer's matrix is size(0) x size(1).
+/// GridMapRosConverter::fromMessage checks neither (it copies the message's start index
+/// and matrices as they come), and GridMap::convertToDefaultStartIndex() trusts both: a
+/// start index outside the grid gives a negative Eigen block, a smaller matrix is read
+/// out of range. Check this before unwrapping or reading a grid built from a message.
+bool gridStorageIsConsistent(const grid_map::GridMap& grid);
+
 /// Render the composite of `grid` into `image` (Format_ARGB32, sized to the grid, the
 /// same pixel orientation the plain renderer uses: x = size.x - 1 - row, y = column).
 /// `lo`/`hi` are the colour range the palette is stretched over (lo < hi). A grid
 /// whose circular buffer does not start at (0, 0) (one moved with GridMap::move())
 /// is rendered from an unwrapped copy, so the caller may unwrap it first to save
-/// the copy. Returns false when the colour layer is missing (image untouched) or the
-/// image cannot be allocated (image null); a missing quality layer renders every cell
-/// as worst case.
+/// the copy. Returns false when the colour layer is missing or the grid fails
+/// gridStorageIsConsistent (image untouched), or the image cannot be allocated
+/// (image null); a missing quality layer renders every cell as worst case.
 bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& style,
                       const marine_colormap::Palette& palette, double lo, double hi,
                       QImage& image);

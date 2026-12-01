@@ -283,6 +283,14 @@ TEST(BathymetryRender, AMovedGridIsDrawnAsTheSameGridUnwrapped)
   for(int y = 0; y < want.height(); ++y)
     for(int x = 0; x < want.width(); ++x)
       EXPECT_EQ(got.pixel(x, y), want.pixel(x, y)) << x << "," << y;
+
+  // fromMessage copies a message's start index unchecked: one outside the grid is
+  // refused (image untouched), not unwrapped through a negative Eigen block.
+  grid_map::GridMap bad_start(moved);
+  bad_start.setStartIndex(grid_map::Index(5, 1));
+  QImage untouched;
+  EXPECT_FALSE(renderBathymetry(bad_start, s, *viridis, -59.4, -29.4, untouched));
+  EXPECT_TRUE(untouched.isNull());
 }
 
 TEST(BathymetryRender, GreyAndFadedCellsMatchTheQualityMapping)

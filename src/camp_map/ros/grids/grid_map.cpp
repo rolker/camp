@@ -246,19 +246,19 @@ bool GridMap::renderToData(const grid_map_msgs::msg::GridMap &data,
       min_value = max_value = 0.0;   // nothing finite yet: an empty, transparent image
     std::tie(min_value, max_value) = colourRange(min_value, max_value, range_mode,
                                                  range_lo, range_hi);
-    // renderBathymetry reads the raw storage: unwrap a moved (circular-buffer) grid
-    // here, in place on this worker's own copy, so it need not copy the whole grid.
-    try
-    {
-      grid_map.convertToDefaultStartIndex();
-    }
-    catch(const std::out_of_range& ex)
+    // fromMessage copies the message's start index and layer matrices unchecked, and
+    // the unwrap below (and renderBathymetry) trust both: a start index outside the
+    // grid or a layer matrix not of the grid's size is refused here, before any is read.
+    if(!gridStorageIsConsistent(grid_map))
     {
       RCLCPP_WARN_STREAM_THROTTLE(node->get_logger(), clock, 5000,
-        "GridMap on " << topic_ << ": " << ex.what());
-      grid_data.problem = "bathymetry not rendered (bad buffer start index)";
+        "GridMap on " << topic_ << ": start index or layer sizes do not match the grid size");
+      grid_data.problem = "bathymetry not rendered (start index or layer sizes do not match the grid)";
       return true;
     }
+    // renderBathymetry reads the raw storage: unwrap a moved (circular-buffer) grid
+    // here, in place on this worker's own copy, so it need not copy the whole grid.
+    grid_map.convertToDefaultStartIndex();
     GridMapLayerData composite;
     composite.layer_name = "bathymetry";
     composite.range = std::make_pair(min_value, max_value);

@@ -138,11 +138,31 @@ std::uint32_t compositePixel(const marine_colormap::Rgba& colour, float shade,
   return (a << 24) | (channel(colour.r) << 16) | (channel(colour.g) << 8) | channel(colour.b);
 }
 
+bool gridStorageIsConsistent(const grid_map::GridMap& grid)
+{
+  const grid_map::Size& size = grid.getSize();
+  const grid_map::Index& start = grid.getStartIndex();
+  // Also rejects an empty grid (no start index is within a size of 0).
+  if(start(0) < 0 || start(1) < 0 || start(0) >= size(0) || start(1) >= size(1))
+    return false;
+  for(const std::string& layer : grid.getLayers())
+  {
+    const grid_map::Matrix& m = grid.get(layer);
+    if(m.rows() != size(0) || m.cols() != size(1))
+      return false;
+  }
+  return true;
+}
+
 bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& style,
                       const marine_colormap::Palette& palette, double lo, double hi,
                       QImage& image)
 {
   if(!grid.exists(style.colour_layer))
+    return false;
+  // A message's start index and matrix sizes are not checked by fromMessage; the
+  // unwrap and the loops below trust both.
+  if(!gridStorageIsConsistent(grid))
     return false;
   // The loops below read the Eigen storage directly, which is in unwrapped order
   // only at the default start index. A grid moved with GridMap::move() (and kept so
@@ -151,14 +171,7 @@ bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& styl
   if(!grid.isDefaultStartIndex())
   {
     grid_map::GridMap unwrapped(grid);
-    try
-    {
-      unwrapped.convertToDefaultStartIndex();
-    }
-    catch(const std::out_of_range&)
-    {
-      return false;   // a start index outside the grid
-    }
+    unwrapped.convertToDefaultStartIndex();
     return renderBathymetry(unwrapped, style, palette, lo, hi, image);
   }
   const grid_map::Matrix& z = grid.get(style.colour_layer);
