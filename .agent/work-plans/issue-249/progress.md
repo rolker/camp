@@ -71,3 +71,13 @@ The import touches two of the candidate areas, both read at the field head:
 - [ ] Treat the path-callback threading fix as a possible but unproven contribution to CAMP#215; do not close or relabel #215 on the strength of this import, and note in the pull request that the GridMap worker's `this` capture is unchanged.
 - [ ] Move the "pulls camp_map + marine_colormap transitively ..." comment in `CMakeLists.txt` back above `test_range_persist` (or give the new test group its own comment) in a small follow-up commit.
 - [ ] Relax or drop the `EXPECT_LT(ms, 400)` wall-clock assertion in the 1000 x 1000 bench of `test_bathymetry_render` (record the time instead), or confirm it passes with margin on the CI runner, so a slow runner cannot fail the pull request.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-01 08:26 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: issue-actions
+**Decision**: proceed
+
+Asked: "Accept the review and go on to the plan, and how should the visible behaviour that CI cannot check be handled?", with the offer of a hand check on the owner's Jazzy machine before the merge. Owner's answer: "Proceed; CI and the diff review only". So the import merges on CI passing and the whole-diff review, with no run of the application; the pull request says plainly that the application was not run and lists what that leaves unchecked (layer stacking on a display, the bathymetry and icon look, `--hide-left-panel` end to end, hidden grids, `~/clear_tracks` on a running CAMP). The review's other actions are carried into the plan.
