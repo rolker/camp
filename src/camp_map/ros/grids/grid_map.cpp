@@ -316,11 +316,16 @@ void GridMap::updateGrid(const GridMapData& data)
   // A mode switch changes which child layers a message makes (plain: one per
   // message layer; bathymetry: the one composite): drop the ones the last render
   // did not produce, or the old pixmaps would stay on the map under the new.
+  // removeFromMap(), never a raw delete: a GridLayer is a row of the Layers tree,
+  // and only the Map model's beginRemoveRows/endRemoveRows drops that row before
+  // the item is freed (deleteLater). It detaches the child synchronously, which
+  // is safe here: childItems() returned a copy. Queued from the worker, this slot
+  // runs on the GUI thread, where the model may change.
   for(auto item: childItems())
   {
     GridLayer * layer = qgraphicsitem_cast<GridLayer*>(item);
     if(layer && !wanted.count(layer->objectName()))
-      delete layer;
+      layer->removeFromMap();
   }
 }
 
