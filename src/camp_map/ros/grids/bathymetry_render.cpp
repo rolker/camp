@@ -241,7 +241,9 @@ bool renderBathymetry(const grid_map::GridMap& grid, const BathymetryStyle& styl
       if(!std::isfinite(elevation))
         continue;
       float t = (elevation - lo_f) * scale;
-      t = t < 0.0f ? 0.0f : (t > 255.0f ? 255.0f : t);
+      // Written so a NaN t (0 * inf when hi - lo is tiny enough that scale is inf)
+      // fails the first test and lands on 0, never in the size_t cast below.
+      t = t > 0.0f ? (t < 255.0f ? t : 255.0f) : 0.0f;
       const Entry& e = lut[static_cast<std::size_t>(t + 0.5f)];
 
       float shade = 1.0f;
