@@ -346,8 +346,11 @@ BathymetryStyle readBathymetryStyle(QSettings& settings)
     const float hi = strict("quality_hi", ramp.hi);
     if(manual && !(settings.contains("quality_lo") && settings.contains("quality_hi")))
       ok = false;
+    // A Manual ramp's lo is the reference q divides by: lo = 0 would make every cell
+    // worst case, so it must be positive.
     const bool sane = ok && a >= 0.0f && b >= 0.0f && mult >= 1.0f && lo >= 0.0f &&
-                      hi >= 0.0f && (!manual || hi > lo) && (manual || a > 0.0f || b > 0.0f);
+                      hi >= 0.0f && (!manual || (hi > lo && lo > 0.0f)) &&
+                      (manual || a > 0.0f || b > 0.0f);
     if(sane)
     {
       ramp.a = a;
