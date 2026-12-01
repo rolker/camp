@@ -264,3 +264,24 @@ No eight-commit change breaks the five follow-ups or a field test: no test count
 - [x] (suggestion) The plan still describes the two-vector queued signal and ROS-thread projection; 000e35f ships geopoints only, projected on the GUI thread. Update the plan text. — `.agent/work-plans/issue-249/plan.md:62`
 
 Excluded as settled with the owner: the `PythonExpression` launch argument, the path-clear attribution orderings, the `~/clear_tracks` start-up race, the dialog allowing lo = 0 (all raised again by codex). Noted, not a finding: a GridLayer removed within one event-loop turn of its creation can still run its deferred `readSettings()` while awaiting deleteLater (harmless).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-01 10:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-249 at `ca46c4e`
+**Addressed**: Local Review (Pre-Push) at `0a0ffc2` (2026-12-01 09:59 -05:00)
+**Commits**: 957f0a8, 217dea7, dc50d3a, ca46c4e
+
+Nothing here was compiled or run (CAMP cannot be built on this machine); each change was read against the sources named below.
+
+### Actions
+- [x] (must-fix) unchecked start index / layer sizes before the unwrap — `957f0a8`. New `gridStorageIsConsistent(const grid_map::GridMap&)` (`bathymetry_render.h/.cpp`): `getSize()` and `getStartIndex()` (both `const Size&`/`const Index&` = `Eigen::Array2i`, int components) checked `start(i) >= 0 && start(i) < size(i)` for i = 0, 1 (also refuses an empty grid, where grid_map's `wrapIndexToRange` would take `% 0`); then for each name in `getLayers()` (`const std::vector<std::string>&`) the const `get(layer)` (`const Matrix&`, `Eigen::MatrixXf`) must have `rows() == size(0)` and `cols() == size(1)` (`Eigen::Index` vs `int`, both signed: no sign-compare). Called before the in-place `convertToDefaultStartIndex()` in `renderToData` (`grid_map.cpp`), which sets `grid_data.problem` ("bathymetry not rendered (start index or layer sizes do not match the grid)") and returns true, and before the copy in `renderBathymetry`, which returns false. Both dead `catch(std::out_of_range)` blocks and the "bad buffer start index" text removed; comments and `.agents/README.md` say what the guard does. Verified against `rolling/underlay/src/grid_map`: `GridMap.hpp` (accessor signatures, defaulted copy constructor), `GridMap.cpp` (`get`, `getLayers`, `setStartIndex` stores unchecked, `convertToDefaultStartIndex`, `resize(size_(0), size_(1))` layout), `GridMapMath.cpp` (`getIndexFromBufferIndex(start, size, start)` wraps to 0, so the throw is unreachable), `TypeDefs.hpp`, `GridMapRosConverter.cpp::fromMessage` (start index and matrices copied unchecked). Behaviour change to note: a quality layer of the wrong size used to be ignored (rendered as worst case); the grid is now refused as a whole, as the review asked (every layer). Test: the moved-grid test gains an out-of-range start index case (`setStartIndex(Index(5, 1))` on a 5x3 grid, accepted without assertion) expecting false and an untouched null image; the layer-size half of the guard has no test.
+- [x] (suggestion) NaN-safe palette index clamp — `src/camp_map/ros/grids/bathymetry_render.cpp` `217dea7` (`t` is float, literals float, as before)
+- [x] (suggestion) no layers / failed conversion in bathymetry mode left the old composite up — `src/camp_map/ros/grids/grid_map.cpp:195` (deferred: not the `97dd4fc` two-line pattern; both paths return before `center`/`meters_per_pixel` are set and are shared with the plain mode, so returning true would make `updateGrid` move the item to a default position and scale (`MapItem::setWebMercatorPositionAndScale` asserts a positive scale). Proposed issue: "GridMap: a message that cannot be converted or has no layers leaves the last picture up with a clean status; route it through GridMapData::problem, with updateGrid skipping placement when the message carried no geometry.")
+- [x] (suggestion) the unwrap converts every layer — `src/camp_map/ros/grids/grid_map.cpp` (deferred: a per-message full copy of each extra layer on the worker thread; correct as is)
+- [x] (suggestion) manual: the 30 s stale clear arms only after a first heartbeat — `docs/camp_user_manual.md:90` `dc50d3a` (checked against `path_clear_policy.cpp`: `heartbeat_seen_` set on heartbeat, tested before the stale check, never reset)
+- [x] (suggestion) plan text for the path hand-off — `.agent/work-plans/issue-249/plan.md:62` `ca46c4e` (checked against `platform.cpp/.h` at the tip)
+
+`main.cpp` untouched, so `check_hide_left_panel.cmake` was not re-run. No script changed, so no script suites ran. CAMP#215 is not claimed as fixed.
