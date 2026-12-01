@@ -81,3 +81,11 @@ The import touches two of the candidate areas, both read at the field head:
 **Decision**: proceed
 
 Asked: "Accept the review and go on to the plan, and how should the visible behaviour that CI cannot check be handled?", with the offer of a hand check on the owner's Jazzy machine before the merge. Owner's answer: "Proceed; CI and the diff review only". So the import merges on CI passing and the whole-diff review, with no run of the application; the pull request says plainly that the application was not run and lists what that leaves unchecked (layer stacking on a display, the bathymetry and icon look, `--hide-left-panel` end to end, hidden grids, `~/clear_tracks` on a running CAMP). The review's other actions are carried into the plan.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-01 09:10 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-249/plan.md` at `e3d9936`
+
+Import by `git merge --no-ff 2bdad83`, one whole-diff review (shared files at end state, then themes, checklist in the plan), two small follow-ups (CMake comment, drop the 400 ms bench assertion), evidence for the owner's two decisions in the plan; CI is the only build and test gate, the application is not run, and the pull request must not claim to fix CAMP#215.
