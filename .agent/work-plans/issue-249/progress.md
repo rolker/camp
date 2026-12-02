@@ -623,3 +623,44 @@ Build and tests at `110bf52`: `MAKEFLAGS=-j4 timeout -k 30 1800 ./build.sh --par
 ### Actions
 - [x] Clear tracks keeps an older heading sample without its location, so one located point remains and no line is drawn; new test fails before, passes after — `src/camp/platform_manager/track_clear.cpp:25`
 - [x] Manual quality ramp with lo = 0 accepted by the dialog and `setQualityRamp` — `src/camp_map/ros/grids/grid_map.cpp:433` (deferred: owner's follow-up rolker/camp#254, filed before this review; code left as is)
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 10:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae85412df81c66084, resume 3 of 3)
+
+**PR**: #250 at `0f1593f`
+**Depth**: Deep (reason: whole-diff classification as before, ~5,750 lines across 53 files; threading and lifetime in a GUI with an open crash issue, CAMP#215); scoped per handoff to the track-clear fix `110bf52`
+**Must-fix**: 0 | **Suggestions**: 0
+
+Specialists:
+- Lead read of `3ef8d5c..0f1593f` and of every consumer of the nav history, plus a suite run.
+- Codex ran on the fix diff only: `cross_model_review.sh --branch 3ef8d5c --agents codex --no-progress`, EXIT=0. The prompt held exactly the three fix files (`track_clear.cpp`, `track_clear.h`, `test_track_clear.cpp`). Codex found no issues: the extra drawable location is removed, and the latest position, heading and timestamps the icon uses are kept.
+- Gemini: skipped by the host: a second cross-model cold read of the final diff follows before the merge question.
+- PR reviews and comments: none.
+
+Outside `.agent/`, the range changes only `src/camp/platform_manager/track_clear.cpp` (+10 −2), `track_clear.h` (+4 −2) and `test/test_track_clear.cpp` (+27).
+
+Checked by reading:
+- **The kept sample's shape.** `clearTrackHistory` keeps the newest located sample whole. When the newest heading sample is a different entry, it is kept at its own stamp with `location = QGeoCoordinate()` (invalid) and `pos = QPointF()`. "Older than the latest location" is the same as `!=`: a newer heading sample that carried a location would itself be the latest location.
+- **Equal stamps.** History is a `std::map` keyed by time, so a fix and a heading with one stamp are one entry. When `latest_heading == latest_location`, that entry is kept once and whole, as before.
+- **Every consumer of `location_history_`** (all in `nav_source.cpp`):
+  - `shapes()`, and through it `shape()`, `boundingRect()` and paint, uses a sample only when `location.isValid()`. The cleared sample adds no point, one located point survives, and one point draws no line.
+  - `location()` returns the newest valid location, the kept fix. `Platform::hullPath()` takes `.location` from it and only `.heading` from `heading()`, so the icon's position and heading are unchanged. The label uses `location().pos`, the valid sample.
+  - `updateProjectedPoints()` re-projects every sample's `pos`, including invalid ones. That already happened for heading-only samples before this change, and `pos` is ignored without a valid location.
+  - `updateLocation()`'s trimming and thinning apply to the kept samples as before.
+- **No other reader.** Nothing else reads the history: `grep` finds only `nav_source.cpp`. The `~/clear_tracks` service and the menu both reach `clearTrackHistory` through `NavSource::clearTrack`, so they share the fix.
+- **Zoom-to-fit and bounds.** These go through `shape()`. A cleared sample cannot be taken for a position, because every reader tests `location.isValid()` (QGeoCoordinate's own validity, not a NaN test on `pos`).
+- **rolker/camp#253 unchanged.** The kept located point is still the newest fix, so the first fix after a clear still joins it.
+- **F2 stays deferred** to rolker/camp#254, as the host decided. Its code is unchanged.
+
+Checked by running:
+- Empty history, one fix, heading-only, neither, separate location and heading, a second clear, and the new GeoPose-like case are all `test_track_clear` cases, 8 of 8 OK in the suite.
+- `QT_QPA_PLATFORM=offscreen ROS_DOMAIN_ID=87 timeout -k 30 1500 ./test.sh --packages-select camp --parallel-workers 1 --ctest-args -j 2` gave "100% tests passed, 0 tests failed out of 66" and "Summary: 567 tests, 0 errors, 0 failures, 1 skipped". No rerun was needed.
+- The fix pass reported the new test failing before the fix; I did not rerun that.
+- Not run: the application itself (a clear on a live platform). That stays with the owner's run.
+
+### Findings
+- [ ] No issues found. LGTM.
