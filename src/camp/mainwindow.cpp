@@ -4,7 +4,6 @@
 #include <QStandardItemModel>
 #include <gdal_priv.h>
 #include <cstdint>
-#include <QOpenGLWidget>
 
 #include "autonomousvehicleproject.h"
 #include "waypoint.h"

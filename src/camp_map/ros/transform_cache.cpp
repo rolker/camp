@@ -1,7 +1,7 @@
 #include "transform_cache.h"
 
-#include <tf2/time.h>
-#include <tf2/exceptions.h>
+#include <tf2/time.hpp>
+#include <tf2/exceptions.hpp>
 
 namespace camp
 {

@@ -540,7 +540,7 @@ void GggsTileLayer::loadTiles()
   last_kick_level_ = selected_level_;
   last_kick_viewport_ = load_viewport_;
   future_watcher_.setFuture(QtConcurrent::run(
-    this, &GggsTileLayer::loadTilesWorker, selected_level_, load_viewport_));
+    [this, level = selected_level_, viewport = load_viewport_]() { loadTilesWorker(level, viewport); }));
 }
 
 void GggsTileLayer::loadTilesWorker(int level, QRectF viewport)

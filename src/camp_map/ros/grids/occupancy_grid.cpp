@@ -147,7 +147,7 @@ void OccupancyGrid::occupancyGridCallback(const nav_msgs::msg::OccupancyGrid &gr
 
   if(!process_future_.isRunning())
   {
-    process_future_ = QtConcurrent::run(this, &OccupancyGrid::processOccupancyGrid, grid);
+    process_future_ = QtConcurrent::run([this, grid]() { processOccupancyGrid(grid); });
   }
 }
 

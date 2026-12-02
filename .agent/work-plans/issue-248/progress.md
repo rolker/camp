@@ -1,0 +1,329 @@
+---
+issue: 248
+---
+
+# Issue #248 — Port camp to ROS 2 Rolling and Qt 6
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-02 13:36 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+
+**Issue**: #248
+
+### Scope Assessment
+
+**Well-scoped?** Yes as a tracking issue, No as a single PR. The survey's finding (one source tree builds on Qt 5/Jazzy and Qt 6/Rolling) still holds, but the work is several independent changes and should land as several `Part of #248` pull requests (split below). Its counts are stale (see Stale items).
+**Right repo?** Yes (camp). The `marine_colormap_widgets` prerequisite is done: rolker/marine_colormap#26 closed, and the hosted clone `/home/roland/project11/rolling/ui/src/marine_colormap` is on `rolling` at `12ba15f` (its package.xml selects Qt 5 or 6 by the major `qt_gui_cpp` uses, ADR-0003). It is NOT built here: `rolling/ui/install` does not exist.
+**Serves**: none written down for camp (no goals check made); it serves the Rolling port, rolker/unh_marine_autonomy#415.
+**Design picture?** No change to how the parts fit. The rqt_helm_manager placement question (decision 2) can stay as is for the port.
+**Dependencies**: marine_ais_msgs (see Build state), unh_marine_navigation Nav2 port for runtime/CI, `qt6-positioning-dev` (owner's sudo).
+
+**Stale items (sampled against the tree at `8637172`, jazzy 66 commits past `8d44eb8`)**
+- `Qt5::` references: 175 (issue 154). `ament_target_dependencies` calls: 24 (issue 20). tf2/LinearMath `.h` includes: 10 lines in 8 files (issue 11 lines). `.cpp` files: 180 (issue 166). `Q_OBJECT` headers: 83 (issue 78). The syntax-check table and "33 of 33 tests" were not re-run and do not cover the ~14 new files.
+- `QtConcurrent::run(this, &C::fn, ...)` lines moved: `vector_layer.cpp:132`, `raster_layer.cpp:181`, `gggs_tile_layer.cpp:542`, `occupancy_grid.cpp:150`, `polygon.cpp:67`. `grid_map.cpp` already uses a lambda (line 86), so 5 sites remain, not 6. The two new `QtConcurrent::run` calls in `sonar_live_cache_layer.cpp` (780, 1390) pass a free function first and are fine on Qt 6.
+- Still at the stated place: `projectview.cpp:58` (`matrix()`), `mainwindow.ui:175`, `surveypatterndetails.cpp:28`, `map_item_mime_data.{h,cpp}:24/20`, `crash_log_path.cpp:22`, `node_thread.cpp` (camp:33, camp_map:27) and `test_topic_bridge.cpp:135` (`CreateTimerROS`), `rqt_helm_manager.h:4` (`plugin.h`). Not re-checked: `vector_layer.cpp:237`, `tf_dispatcher.h:61`, `topic_bridge.h:125`, `vector_parse.cpp:686`, `mission_manager.cpp:99`.
+- `CMakeLists.txt` also has `cmake_minimum_required(VERSION 3.5.1)`, which CMake 4.2 on this machine rejects (marine_ais_msgs, `3.8`, is already unbuilt for that reason). The survey did not list it; it is a version-neutral one-line fix needed on Rolling.
+- The statement that Nav2 and `grid_map_ros` are not available is out of date for this machine: `nav2_msgs`, `nav2_*`, `grid_map_*` are installed under `rolling/underlay/install`.
+- `.github/workflows/ci.yml` triggers only on `jazzy` and uses `ros:jazzy-ros-core`; a `rolling` branch gets no CI until a job is added.
+
+**Build state on this machine today** (Ubuntu 26.04, Rolling, Qt 5.15.18 and 6.10.2, GDAL 3.12.2)
+- Installed and usable: `marine_autonomy` (headers `gggs.h`, `gz4d_geo.h` present), `marine_interfaces`, `marine_tiled_raster_store`, `marine_nav_interfaces`, `marine_nav_tasks`, `marine_nav_utilities`, `nav2_msgs`, `grid_map_ros` and `grid_map_core`; from `/opt/ros/rolling`: `marine_sensor_msgs`, `rqt_gui_cpp`, `qt_gui_cpp`, `message_filters`, `pluginlib`, `tf2_geometry_msgs`, `rosgraph_msgs`.
+- Not built: `marine_colormap`, `marine_colormap_widgets` (sources present, no `ui/install`), and `marine_ais_msgs` (`core/build/marine_ais_msgs` carries `AMENT_IGNORE`; its CMake fails on `cmake_minimum_required(3.8)` under CMake 4). `find_package(marine_ais_msgs REQUIRED)` therefore stops a full camp configure. Both are outside camp; the first two only need a build here, the third needs a fix in rolker/marine_ais.
+- `qt6-positioning-dev` is not installed (candidate 6.10.2-1 available). Without it a Qt 6 configure of camp fails at `Positioning`. So today: Qt 5 / Jazzy-form checks and `g++ -fsyntax-only` of individual files against Qt 6 and Rolling headers can be done; a Qt 6 configure, build or test of camp cannot. After the owner installs it (and marine_colormap and marine_ais_msgs are built), the whole package could in principle configure and build here, since the Nav2 and marine_nav_tasks packages the issue called unported are present in the install trees; this is untested.
+- Jazzy cannot be built here; every Qt 5 / Jazzy claim is verified only by the Jazzy machine.
+
+**Question 4 (`surveypatterndetails.cpp:28`)**: the smallest both-distro change that needs no answer is to leave the line byte-for-byte unchanged and put `#if QT_VERSION < QT_VERSION_CHECK(6,0,0)` around it with a comment, preserving Qt 5 behaviour exactly (on Qt 5 `setAutoCompletion(bool)` is a no-op-like call with an alignment cast to bool). Do not guess `setCurrentIndex`: that changes behaviour. File the question as a follow-up issue.
+
+### Principle Alignment
+
+| Principle | Status | Notes |
+|---|---|---|
+| Only what's needed | Watch | Eighteen Qt 6 warning sites and the QList-contiguity audit should stay out of the port; propose them as issues. |
+| Smallest change / no refactoring | Action needed | The issue's "Decisions needed" 2 (moving `rqt_helm_manager` to its own package) is a restructuring; keep it inside camp for the port and make the split a proposed issue. |
+| Code and records separate | Watch | Each part: code commit, CI commit, `.agent/` records in their own commits. |
+
+### ADR Applicability
+
+| ADR | Triggered | Notes |
+|---|---|---|
+| marine_colormap ADR-0003 (Qt major follows `qt_gui_cpp`) | Yes | Decision 1 is effectively answered by marine_colormap#26; camp should use the same rule so both agree. |
+| ADR-0013 | Yes | Progress entries, one per phase. |
+
+### Consequences
+
+- `.agents/README.md`, `AGENTS.md`, `README.md` say "Qt5"; update with the Qt selection part.
+- `package.xml` omits `rclcpp`, `tf2_ros`, `visualization_msgs`, `std_msgs`, `rosgraph_msgs`, `qt_gui_cpp` that CMake finds; add with the package.xml part.
+
+### Recommendations
+
+- Part A, valid on Qt 5/Jazzy today, one commit per fix: five `QtConcurrent::run` lambdas, `transform().m11()`, drop `HighQualityAntialiasing` from the `.ui`, aggregate-with-deleted-copy constructor, GDAL `const`, `<iomanip>`, tf2 `.hpp` renames, `cmake_minimum_required`. Verify here by the Rolling headers `g++ -fsyntax-only` per file and the existing ROS-free Qt 5 test build; Jazzy machine builds the lot.
+- Part B, ROS API on both distros: the 20+ `ament_target_dependencies` replacements (`target_link_libraries` with `ament_target_dependencies`-free form is valid on Jazzy), `CreateTimerROS`, `MessageFilter`, `Subscriber::subscribe`, `get_log_directory`, `rqt_gui_cpp/plugin` `__has_include`. Verify here by syntax-check against Rolling headers; full link needs Part C and the missing packages.
+- Part C, Qt selection: follow `qt_gui_cpp` as marine_colormap does, versionless `Qt::` targets, per-major components (OpenGL, SvgWidgets on Qt 6), `retrieveData` guard, the `surveypatterndetails.cpp:28` guard above, conditional `package.xml` keys and the missing deps. Verifiable here only after `qt6-positioning-dev` is installed and `marine_colormap(_widgets)` is built; Qt 5 regression is a Jazzy-machine check.
+- Part D, CI: `rolling` branch trigger plus a Rolling job (Nav2 and grid_map are source builds there). Separate commit; cannot be verified locally.
+- Part E, operator test (High-DPI, Wayland, saved window state, QList) by a person on Rolling; new issues for anything found.
+- Blocked outside camp: `marine_ais_msgs` build failure under CMake 4 (rolker/marine_ais, owner's call to fix or ignore); `marine_colormap` build on this machine; `qt6-positioning-dev` install (owner's sudo); rolker/unh_marine_autonomy#418 for `gz4d_geo.h` under GCC 15 (the installed header exists, check whether it compiles).
+- Re-run the 180-file syntax check on the current tree before Part A so the sets of failing sites are current rather than inherited from `8d44eb8`.
+
+### Actions
+- [ ] The issue's "Decisions needed" 2 (moving `rqt_helm_manager` to its own package) is a restructuring; keep it inside camp for the port and make the split a proposed issue.
+- [ ] Part A, valid on Qt 5/Jazzy today, one commit per fix: five `QtConcurrent::run` lambdas, `transform().m11()`, drop `HighQualityAntialiasing` from the `.ui`, aggregate-with-deleted-copy constructor, GDAL `const`, `<iomanip>`, tf2 `.hpp` renames, `cmake_minimum_required`. Verify here by the Rolling headers `g++ -fsyntax-only` per file and the existing ROS-free Qt 5 test build; Jazzy machine builds the lot.
+- [ ] Part B, ROS API on both distros: the 20+ `ament_target_dependencies` replacements (`target_link_libraries` with `ament_target_dependencies`-free form is valid on Jazzy), `CreateTimerROS`, `MessageFilter`, `Subscriber::subscribe`, `get_log_directory`, `rqt_gui_cpp/plugin` `__has_include`. Verify here by syntax-check against Rolling headers; full link needs Part C and the missing packages.
+- [ ] Part C, Qt selection: follow `qt_gui_cpp` as marine_colormap does, versionless `Qt::` targets, per-major components (OpenGL, SvgWidgets on Qt 6), `retrieveData` guard, the `surveypatterndetails.cpp:28` guard above, conditional `package.xml` keys and the missing deps. Verifiable here only after `qt6-positioning-dev` is installed and `marine_colormap(_widgets)` is built; Qt 5 regression is a Jazzy-machine check.
+- [ ] Part D, CI: `rolling` branch trigger plus a Rolling job (Nav2 and grid_map are source builds there). Separate commit; cannot be verified locally.
+- [ ] Part E, operator test (High-DPI, Wayland, saved window state, QList) by a person on Rolling; new issues for anything found.
+- [ ] Blocked outside camp: `marine_ais_msgs` build failure under CMake 4 (rolker/marine_ais, owner's call to fix or ignore); `marine_colormap` build on this machine; `qt6-positioning-dev` install (owner's sudo); rolker/unh_marine_autonomy#418 for `gz4d_geo.h` under GCC 15 (the installed header exists, check whether it compiles).
+- [ ] Re-run the 180-file syntax check on the current tree before Part A so the sets of failing sites are current rather than inherited from `8d44eb8`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:36 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the review's actions change how the issue is delivered, not what it is for)
+**After**: issue-actions
+**Decision**: proceed
+
+The issue stays as the tracking issue and is delivered in parts, each a pull request to `rolling` saying `Part of #248`, as the Issue Review at `869b6e0` proposes. This drive's first part is **part A: the changes that are valid on Qt 5 and Jazzy today** (the five `QtConcurrent::run` lambdas, `transform().m11()`, the removed `.ui` flag, the aggregate's constructor, the GDAL `const`, `<iomanip>`, the tf2 `.hpp` renames, `cmake_minimum_required`), one fix per commit, each written to build on both distros. It needs nothing installed: it is checked here by per-file `g++ -fsyntax-only` against Qt 5, Qt 6 and Rolling headers, and built and tested on the owner's Jazzy machine when backported. Parts B (ROS API guards and `ament_target_dependencies`), C (Qt selection; needs `qt6-positioning-dev`, which the owner has been asked to install, and a local build of marine_colormap), D (CI) and E (the operator's hands-on test) follow.
+
+Host decisions within the review's actions, open to the owner's veto: `rqt_helm_manager` stays inside camp for the port (splitting it out would be a proposed issue); the Qt major is chosen as marine_colormap chooses it (rolker/marine_colormap#26); `surveypatterndetails.cpp:28` (`setAutoCompletion` given an alignment value) is not guessed at: it is left for part C, guarded for Qt 5 only, and the question in the issue stays the owner's. The counts in the issue body are stale against `8637172` (the review lists them); the plan uses the tree, not the issue's numbers.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 13:52 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `fcfc48a`
+
+Part A is 13 code commits (19 files): five `QtConcurrent::run` lambdas, `transform().m11()`, the `.ui` render hint, the unused `QOpenGLWidget` include, the `FutureRelease` constructor, GDAL `const`, `<iomanip>`, the tf2 `.hpp` renames, and the Qt rosdep keys in `package.xml`. Parts B to E are an overview only. Verified here by per-file `g++ -fsyntax-only` (Qt 5.15/C++17, Qt 5.15/C++20, Qt 6.10/C++20, Rolling includes, `uic` run): baseline 160/163/153 of 180 pass, dry run 170/173/169, nothing newly failing, remaining failures belong to parts B and C. `cmake_minimum_required` is moved out (CMake 4.2.3 only warns; owner may veto).
+
+Owner direction recorded (via the coordinator, 2026-12-02): "the qt6 dep has been installed. Make sure it gets added to the proper places in the package so rosdep picks it up". Handled as commit 13 in part A: `package.xml` is the only place camp declares dependencies (CI uses rosdep, no other list); all six keys (`qtbase5-dev`, `libqt5-svg-dev`, `qtpositioning5-dev`, `qt6-base-dev`, `qt6-svg-dev`, `qt6-positioning-dev`) listed unconditionally as `depend`, following the sibling marine_colormap_widgets; keys verified with `rosdep resolve` and rosdistro `base.yaml`.
+
+Left for the Jazzy machine: the real Qt 5 build and test run, rosdep on Ubuntu 24.04, an application smoke test, CI (numbered list is in the plan).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `fcfc48a`
+**Branch**: `feature/issue-248`
+**Repository**: rolker/camp
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Part A only, 13 one-fix commits in 19 files, every one a build break on Qt 6 / Rolling (or the owner-directed rosdep keys). Parts B to E are overview only. |
+| Issue alignment | Good | Covers the Issue Review's part A list except `cmake_minimum_required`, moved out with a reproduced reason (below). Owner's Qt 6 rosdep direction answered by commit 13. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document of its own written down; `.agents/README.md` is its guide). Design section: none." |
+| File targeting | Good | Every site re-read at `fb2e9de`: the five `run(this, &C::fn, ...)` lines, `projectview.cpp:58`, `mainwindow.ui:175`, `mainwindow.cpp:7` (only `QOpenGLWidget` use in file and header), `FutureRelease` at `vector_layer.cpp:231-238`, `vector_parse.cpp:686`, `mission_manager.cpp:99,107`, and the 11 tf2 `.h` lines in 8 files (grep finds no others; `tf2_ros/*.h` still exist on Rolling). |
+| Consequences | Good | Alt-stack check counts unchanged (one `QtConcurrent::run(` line per site, `install_thread_alt_stack()` stays first in each worker). No other dependency list (CI uses rosdep). |
+| Principle alignment | Good | Smallest both-distro text, no refactoring, code and records separate. No new tests: each fix is a compile break, and the existing gtests (`test_grid_layer_visibility`, `test_layer_draw_class`, the `test_gggs_*` and vector tests) run every touched worker on Jazzy. |
+| ADR compliance | Good | camp ADR-0002 (camp_map ROS-free) kept; marine_colormap ADR-0003 followed for the keys; #217 alt-stack rule kept; ADR-0013 entries. |
+| ROS conventions | Good | Format-2 `<depend>` on system rosdep keys is valid; tf2 `.hpp` names are the current upstream names (all five exist on geometry2 `jazzy`, re-checked with `gh api`). |
+
+### Checks made for the host's questions
+
+1. **Both distros, no behaviour change.**
+   - Lambdas: Qt 5.15 `run(Functor)` returns `QFuture<decltype(functor())>`, so `QFuture<LoadResult>` (vector, raster) and `QFuture<void>` (gggs, occupancy, polygon) are unchanged and match `future_watcher_` / `process_future_`. `this` is captured as the member-pointer form stored it; the workers are joined in the destructors either way. Arguments are captured by copy, as the member-pointer form copied them (`filename` QString, `grid` message, `data` shared_ptr; gggs init-captures snapshot the two members at the call, as before). `grid_map.cpp:86` is the in-tree precedent that already builds on Jazzy.
+   - `matrix()` to `transform()`: Qt 5 `QGraphicsView::matrix()` is `transform().toAffine()`, which copies m11 unchanged, so the value is identical under rotation or shear. ProjectView only scales anyway (`scale(1,-1)`, wheel zoom).
+   - `FutureRelease`: a local struct in `loadFinished()`, initialised once (`release_future{future_watcher_}`), no designated init anywhere. C++17 counts a deleted copy constructor as user-declared, not user-provided, so it is an aggregate there today. With the explicit constructor the same braces are direct-list-init in C++17 and C++20.
+   - GDAL `const`: `OGRCreateCoordinateTransformation(const OGRSpatialReference*, ...)` and `GetName() const` (header read here). The only other use in scope is `projected->GetName()`.
+   - Render hint: the viewport is never set to OpenGL (`setViewport` not used), and nothing reads `renderHints()` back, so dropping the deprecated 0x08 bit changes nothing on 5.15.
+2. **`package.xml`.** All nine keys involved resolve with `rosdep resolve --os=ubuntu:noble`: the six Qt keys, plus `libgdal-dev`, `libqt5-opengl-dev` and `opengl`. The Qt CMake configs map to the three packages per major (`dpkg -S`; Qt6 OpenGL, OpenGLWidgets, Concurrent, Xml and Test are in `qt6-base-dev`). The GL headers come in through `qtbase5-dev` and `qt6-base-dev`, which depend on `libgl-dev`, so no OpenGL key is missing. It is harmless today. Installing the other major does not change `find_package(Qt5 ...)`. The sibling's `jazzy` branch (`origin/jazzy`, 2026-11-23) already lists `qt6-base-dev`, and camp's Jazzy CI clones it and runs `rosdep install --from-paths src`, so Jazzy CI already installs Qt 6 base. Part C's rule is unaffected, as ADR-0003 says: "the build uses only the one `qt_gui_cpp` names". Format 2 allows unconditional `<depend>`. No condition is needed.
+3. **Verification.** The per-file method is sound: the same script, include set and flags both times, and moc regenerated per file. Every touched `.cpp` passes in all three configurations after the change except `mainwindow.cpp` under (Qt 5, C++17), which fails before and after on Rolling's `message_filters` `concept`. See finding 2.
+4. **`cmake_minimum_required`.** Reproduced with CMake 4.2.3 in a scratch dir: `VERSION 3.5.1` configures with only the deprecation warning, and `VERSION 3.4` is a hard error. CMake 4 removed compatibility below 3.5 only; 3.5 to 3.10 is deprecated, not removed. It is safe to leave for this part, and the proposed issue is the right place for it.
+5. **Jazzy list.** Complete for part A. `rolling` contains `jazzy`'s head `8637172`, so the 13 commits should cherry-pick cleanly. Item 2's gtests cover all five workers, including occupancy grid and polygon (`test_grid_layer_visibility`, `test_layer_draw_class`).
+
+### Findings
+
+1. **[Verification] Minor**: `syncheck.sh` runs `uic` once per output dir (`$OUT/gen/.done`). A per-commit before/after run that reuses an output dir compiles `mainwindow.cpp` against a stale `ui_mainwindow.h`, and then commit 7 is not checked. The plan should say that each run uses a fresh output dir, or deletes `.done`.
+2. **[Verification] Minor**: a pass/fail count cannot show anything about a touched file that fails both before and after. `mainwindow.cpp` (commits 7 and 8) is the only such file, under (Qt 5, C++17). The plan should name it as covered by (Qt 5, C++20) and (Qt 6, C++20) instead, so "each touched file in all three configurations" is not claimed for it.
+3. **[Consequences] Info**: on Qt 5 the lambda form copies a captured `OccupancyGrid` message up to three times: the capture, the by-value `run(Functor)` parameter, and the `StoredFunctorCall0` member. The member-pointer form copied it once. Behaviour is the same and the cost is small at grid rates. It can be noted in commit 4's message. Not a blocker.
+4. **[Consequences] Info**: ADR-0003's consequence ("`qtbase5-dev` must go when Rolling moves to an Ubuntu without Qt 5") now applies to camp's three Qt 5 keys too. Worth one line in commit 13's message.
+5. **[Scope] Info**: `libgdal-dev` stays a `build_depend`. The plan's "runtime must come too" reasoning applies to GDAL as well, but the owner's direction was about Qt, so it is out of part A. It is a candidate for the proposed-issue list, not a change here.
+
+### Summary
+
+Ready. All 13 changes are valid text on Qt 5.15 / C++17 and Qt 6.10 / C++20 and change no behaviour. The `package.xml` commit matches the sibling and is already exercised by Jazzy CI through `marine_colormap_widgets`. The two verification notes are small additions to the method, not blockers.
+
+### Recommended Actions
+
+- [ ] State in the plan or the implementation notes that each per-commit syntax-check run uses a fresh output dir, so `uic` runs again.
+- [ ] Name `mainwindow.cpp` under (Qt 5, C++17) as a known before-and-after failure, covered by the C++20 configurations.
+- [ ] Optional: in commit 13's message, mention the ADR-0003 consequence that the Qt 5 keys are dropped when Rolling's Ubuntu loses Qt 5. In commit 4's message, mention the extra copies on Qt 5.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review's verdict is ready; its two minor findings are verification method and go to the implementation as corrections)
+**After**: plan
+**Decision**: proceed
+
+Plan `fcfc48a`, Plan Review `d3dc5a8` (ready). Corrections for the implementation: a fresh output directory for every syntax-check run so `uic` regenerates; name `mainwindow.cpp` under Qt 5 / C++17 as a known before-and-after failure (Rolling's `message_filters` needs C++20), covered by the two C++20 configurations. The two info items become one line each in commit messages (commit 4: the occupancy-grid lambda may copy the message up to three times on Qt 5; commit 13: drop the Qt 5 keys when Rolling's Ubuntu no longer has Qt 5, as ADR-0003 of marine_colormap says). `libgdal-dev` build-only goes on the proposed-issue list. `cmake_minimum_required` stays out of part A (owner asked; no answer yet; the review confirms CMake 4 only warns from 3.5 up).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 14:10 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `12da6d6`
+
+Part A of #248: the plan's 13 commits (`fcfc48a`, with the corrections of the Plan Review `d3dc5a8` and the Checkpoint after it), in the plan's order, one fix each, code only. Then commits 14 and 15 on the owner's direction that arrived during this pass, verbatim: "cmake minimum and simlar setting like c++ version can be raised to what jazzy supports". It replaces correction 6 (`cmake_minimum_required` out of part A). This entry is the only `.agent/` change, in its own commit. Nothing pushed, nothing posted.
+
+### Commits
+
+| # | Hash | Subject |
+|---|---|---|
+| 1 | `a07eed5` | vector_layer: start the loader through a lambda |
+| 2 | `0d9e228` | raster_layer: start the loader through a lambda |
+| 3 | `15f23a7` | gggs_tile_layer: start the tile loader through a lambda |
+| 4 | `b57eea6` | occupancy_grid: start the processing through a lambda (message notes the up-to-three copies on Qt 5) |
+| 5 | `2d5c212` | polygon: start the processing through a lambda |
+| 6 | `5914e99` | projectview: read the scale from transform() |
+| 7 | `b8235d2` | mainwindow.ui: drop the HighQualityAntialiasing render hint |
+| 8 | `f486e31` | mainwindow: remove the unused QOpenGLWidget include |
+| 9 | `398d346` | vector_layer: give FutureRelease a constructor |
+| 10 | `fa65ce2` | vector_parse: hold the layer's spatial reference as const |
+| 11 | `2823835` | mission_manager: include <iomanip> for std::setprecision |
+| 12 | `036b5cf` | Include the tf2 headers by their .hpp names (11 lines, 8 files) |
+| 13 | `d21c597` | package.xml: declare the Qt 5 and Qt 6 rosdep keys (message quotes the owner's direction and says the Qt 5 keys go when Rolling's Ubuntu loses Qt 5, per marine_colormap ADR-0003) |
+| 14 | `ad72b7d` | Raise cmake_minimum_required to 3.28, Jazzy's CMake |
+| 15 | `12da6d6` | Build as C++20 |
+
+Differences from the plan: commit 13 adds a three-line XML comment above the six keys (why both majors, why `depend`), as the sibling `marine_colormap_widgets/package.xml` has; otherwise the keys are exactly the plan's. Commits 14 and 15 are new (owner's direction). Every commit message ends with `Part of #248`.
+
+### Commits 14 and 15 (owner's direction)
+
+- **14**: noble ships `cmake` 3.28.3 (packages.ubuntu.com `noble`; no `noble-updates` entry), so `VERSION 3.28`. That turns CMP0066 to CMP0155 NEW. I read them against `CMakeLists.txt`. The `cmake/*.cmake` checks run with `-P` and set no policy, so they are unaffected. I configured camp's CMake here before and after, on Rolling, with marine_colormap(_widgets) built into the scratchpad, the scratch `marine_ais_msgs`, and a scratch stand-in for the removed `ament_target_dependencies`. The configure output is identical except for the 3.5.1 deprecation warning. The cache differs only by the legacy `_LIB_DEPENDS` entries that CMP0073 drops. Generation stops in both runs on the Qt 5/Qt 6 target mix, which is part C. Policies that touch what camp uses: CMP0128 (the `-std=gnu++NN` flag is still added, because the standard is above GCC's default); CMP0151 (the AUTOGEN include directory becomes a system include, so warnings inside generated moc/ui headers are hidden); CMP0155 (C++20 module scanning, Ninja with GCC 14 or later only: a C++20 test project here with CMake 4.2.3 and GCC 15 under colcon's default Unix Makefiles does not scan). CMP0072 (GLVND) is moot: camp does not call FindOpenGL, and Qt 6's config sets its own policies. The rest cover commands, modules or generators camp does not use. None changes camp's build behaviour beyond those notes.
+- **15**: `CMAKE_CXX_STANDARD` 17 to 20. GCC 13 (noble `g++` 4:13.2.0) supports it, and Rolling's headers need it. Evidence: in the full run below, no file passes under (Qt 5, C++17) and fails under (Qt 5, C++20). The source has no `u8` literals and no library features C++20 removed. `CMAKE_CXX_EXTENSIONS` is unset, so the flag is `gnu++20`, as it was `gnu++17` (the syntax check uses `-std=c++20`).
+- **Similar settings, considered and left**: `package.xml` `format="2"`: Jazzy supports format 3, but the plan gives the format change to part C together with any conditional keys, and nothing needs it now (owner may want it raised here; see Owner decisions). `CMAKE_CXX_STANDARD_REQUIRED` and `CMAKE_CXX_EXTENSIONS`: not set; adding them would be new settings, not raised ones. `cmake_policy` calls: none. `find_package(Qt5 5.15 ...)` and the `VERSION_LESS 5.15.0` check: already Jazzy's Qt 5.15. `if(CMAKE_VERSION VERSION_LESS "3.7.0")` (`CMakeLists.txt:40`): unreachable after commit 14 and left as it is (removing it is clean-up; listed as a proposed issue).
+
+### Before/after, per-file `g++ -fsyntax-only` (180 `.cpp`)
+
+Before = `e9bbbcf`, after = `12da6d6`. Each run used a fresh output directory, so `uic` regenerated every time. Rolling ROS includes; `xargs -P 4`.
+
+| Configuration | Pass before | Pass after | Newly failing | Still failing (part) |
+|---|---|---|---|---|
+| Qt 5.15, C++17 | 160 | 170 | none | 10: `collision_monitor{,_manager}`, `crash_log_path`, `footprint{,_manager}`, `rqt_helm_manager`, `mainwindow`, both `node_thread`, `test_topic_bridge`. Rolling headers need C++20, or ROS API (B). |
+| Qt 5.15, C++20 | 163 | 173 | none | 7: `collision_monitor`, `crash_log_path`, `footprint`, `rqt_helm_manager`, both `node_thread`, `test_topic_bridge` (B) |
+| Qt 6.10, C++20 | 153 | 169 | none | 11: the 7 above (B), `map_item_mime_data`, `map`, `layer_list`, `surveypatterndetails` (C) |
+
+Touched files, before>after, in (Qt 5, C++17) / (Qt 5, C++20) / (Qt 6, C++20):
+
+| File (commit) | 5/17 | 5/20 | 6/20 |
+|---|---|---|---|
+| `vector_layer.cpp` (1, 9) | P>P | F>P | F>P |
+| `raster_layer.cpp` (2) | P>P | P>P | F>P |
+| `gggs_tile_layer.cpp` (3) | P>P | P>P | F>P |
+| `occupancy_grid.cpp` (4) | P>P | P>P | F>P |
+| `polygon.cpp` (5) | P>P | P>P | F>P |
+| `projectview.cpp` (6) | P>P | P>P | F>P |
+| `mainwindow.cpp` (7, 8) | F>F (known: Rolling `message_filters` needs C++20; covered by the two C++20 columns) | P>P | F>P |
+| `vector_parse.cpp` (10) | F>P | F>P | F>P |
+| `mission_manager.cpp` (11) | F>P | P>P | P>P |
+| 8 tf2 files (12) | F>P | F>P | F>P |
+
+Per-commit checks for the two commits the full run cannot isolate:
+- Commit 9: at commit 1 (`a07eed5`), `vector_layer.cpp` still fails on (Qt 5, C++20) and (Qt 6, C++20) at `FutureRelease` (`cannot convert ... to const FutureRelease&`).
+- Commit 8: the script puts every Qt 6 module directory on the include path, so `mainwindow.cpp` passes at commit 7 even with the include. With `QtOpenGLWidgets` dropped from the path (camp does not link that module), it fails at commit 7 (`QOpenGLWidget: No such file or directory`) and passes at commit 8.
+
+`package.xml`, `mainwindow.ui` (through the regenerated `ui_mainwindow.h`) and `CMakeLists.txt` are covered by the checks below.
+
+### Other checks here
+
+- `cmake -DSOURCE_DIR=. -P cmake/check_worker_alt_stacks.cmake`: `OK — 8 file(s) starting worker threads, all guarded`.
+- `rosdep keys --from-paths . --ignore-src` lists all six Qt keys. `rosdep resolve`, here and with `--os=ubuntu:noble`: `qtbase5-dev`→`qtbase5-dev`, `libqt5-svg-dev`→`libqt5svg5-dev`, `qtpositioning5-dev`→`qtpositioning5-dev`, `qt6-base-dev`, `qt6-svg-dev`, `qt6-positioning-dev`→same names. `rosdep check --from-paths . --ignore-src`: "All system dependencies have been satisfied". The one error is `marine_nav_tasks`, a workspace package outside the given path. Nothing installed.
+- `package.xml` parses as XML; `git diff --check` is clean. `pre-commit` is not installed on this machine and no hook is installed in the clone, so the repo's hooks did not run.
+- CMake configure of camp at the 3.5.1/C++17 tree and after each of commits 14 and 15, as described above (configure only).
+
+**Not built, linked or run here**: camp was not built or linked, and no test ran, on either distro. Generation fails on Rolling until parts B and C land. Nothing was checked against Jazzy's headers, Qt 5.15.13, GCC 13, GDAL 3.8 or CMake 3.28. The CMake checks used CMake 4.2.3 with `cmake_minimum_required` set to 3.28. The application was not started.
+
+### Left for the Jazzy machine (for the pull request body)
+
+1. Cherry-pick the 15 code commits to `jazzy` and run `colcon build --packages-up-to camp` (Qt 5.15.13, GCC 13, CMake 3.28.3). This is now a C++20 build: the first build of camp with C++20 against Jazzy's headers, and the real compile of the five lambdas, the `FutureRelease` constructor, `const OGRSpatialReference*` against GDAL 3.8 and the tf2 `.hpp` includes. Also the first configure with `cmake_minimum_required(VERSION 3.28)`: check that it brings no new configure warning.
+2. `colcon test --packages-select camp`: all gtests, including the layer teardown, vector and raster tests that run the five worker lambdas, and `check_worker_alt_stacks`.
+3. `rosdep install --from-paths ... --ignore-src` on a clean Ubuntu 24.04. Confirm the six Qt keys resolve and install (the Qt 6.4.2 packages included), and that installing both majors does not change what CMake finds (it still calls `find_package(Qt5 ...)`).
+4. Start the application once and open a vector layer and a raster layer, as a smoke test of the lambdas and the `mainwindow.ui` change. The render hint was already ignored on 5.15, so no visual change is expected. The map zoom indicator now reads `transform().m11()`.
+5. Confirm the CI job (`ros:jazzy-ros-core`) is green for the cherry-picked branch; the Rolling CI is part D.
+
+### Proposed issues (not filed)
+
+1. **camp: remove the unreachable `CMAKE_VERSION VERSION_LESS 3.7.0` block** (replaces the plan's "raise `cmake_minimum_required`", done here as commit 14). `CMakeLists.txt:40-42` sets `CMAKE_INCLUDE_CURRENT_DIR` only on CMake older than 3.7. With a 3.28 minimum it can never run. Removing it is clean-up.
+2. **camp: clear the Qt 6 deprecation warnings (18 sites)**: `QVariant::type()`, `stateChanged`, `QDomDocument::setContent`, `[=]` capturing `this` (also deprecated in C++20, so now on Jazzy too), redundant `constexpr` redeclarations, `qsizetype` narrowing.
+3. **camp: audit references into `QList` for Qt 6 contiguity**: 87 uses. On Qt 6, a reference held across an insert is no longer valid.
+4. **camp: move `rqt_helm_manager` to its own package**: it is the only thing tying camp's Qt major to ROS.
+5. **camp: what was `surveypatterndetails.cpp:28` meant to do**: it passes an alignment value to the bool setter `setAutoCompletion`. Part C will only guard it for Qt 5.
+6. **marine_ais: `marine_ais_msgs` shows `AMENT_IGNORE` in `rolling/core/build`**: cause not found. It configures from a clean directory with only a deprecation warning (not camp's issue).
+7. **camp: `libgdal-dev` is `build_depend` only, though the GDAL library is needed at runtime**: an exec-only `rosdep install` does not bring `libgdal`. It should be `depend`, as the Qt keys now are. Left out because the owner's direction covered Qt.
+8. **camp: decide whether C++20 module scanning (CMP0155) should be off**: with Ninja and GCC 14 or later (Rolling), CMake now adds a scan step per C++20 source. camp has no modules; `CMAKE_CXX_SCAN_FOR_MODULES OFF` would skip it. It is harmless under colcon's default Makefiles, so this only matters if a Ninja build is used.
+
+### Owner decisions
+
+- `package.xml` format 2 to 3: Jazzy supports format 3, so it falls under "similar settings". It is left for part C, which owns the format choice. Say if you want it raised in part A instead.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 14:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-248 at `0690583`
+**Base**: origin/rolling
+**Depth**: Standard (reason: 21 code/build files across camp, camp_map and the build; build-system and language-standard change; small line count)
+**Must-fix**: 0 | **Suggestions**: 4
+**Round**: 1 | **Ship**: recommended — no must-fix findings
+
+### What was checked
+- Lambdas (commits 1-5): each captures by copy what Qt 5's member-pointer `run` copied (`filename`, `level`/`viewport`, the `SharedPtr`, `grid`); `this` lifetime unchanged; Qt 5.15's `run(Functor)` returns `QFuture<decltype(functor())>`, so `QFuture<LoadResult>` (vector, raster) and `QFuture<void>` (gggs, occupancy, polygon) match their watchers/members; exceptions take the same `RunFunctionTask` path, so `loadFinished`'s no-result branch holds. The only cost: one extra `OccupancyGrid` copy on Qt 5 (already in the commit message). `check_worker_alt_stacks`, `check_pan_mode_at_launch`, `check_project_view_resize_anchor`, `check_hide_left_panel` run here: all OK.
+- Commits 6-11: `transform().m11()` equals `matrix().m11()`; `HighQualityAntialiasing` is ignored on 5.15; no OpenGL use left in `mainwindow.*`; `FutureRelease` is no longer an aggregate in C++20, so the constructor is needed; `OGRCreateCoordinateTransformation` and `GetName()` take const since GDAL 3.0; `<iomanip>` is used at lines 100/108.
+- Commit 12: all five tf2 `.hpp` exist on geometry2 `jazzy` (backport ros2/geometry2#723, 2024-12-19, first in 0.36.7); a Jazzy install older than that sync will not build.
+- Commit 15 (C++20): camp's own source has no `u8` literals, `std::result_of`, removed allocator members, `std::iterator`, enum-enum key arithmetic, compound ops on `volatile` (`crash_handler.cpp` only compares/assigns `volatile sig_atomic_t`), or C++20 library/language features; its `operator==` members (`astar.h:39`, `tile_address.h:43`) are const and symmetric, so no reversed-candidate ambiguity. It compiles old code in a new mode and relies on no feature GCC 13 lacks. `gz4d_geo.h` is identical on marine_autonomy `jazzy` and `rolling` and already passes the C++20 syntax check here; its `Angle` `operator==` templates resolve by partial ordering. Qt 5.15's `QtConcurrent` uses `decltype`, not `std::result_of`. New warnings only: `[=]` capturing `this` (`mainwindow.cpp:395,484`, `opacity_range_dialog.cpp`); no `-Werror`. No known C++20 break in Jazzy's rclcpp, tf2, message_filters, grid_map (Eigen 3.4), GDAL 3.8 or yaml-cpp 0.8; only the Jazzy build proves it.
+- Commit 14 (3.28): no extensionless sources (CMP0115); no `option()`, `CACHE`, `target_sources`, `add_subdirectory`, Boost, RPATH, Dart, FindCUDA, `exec_program`; no dependency config here uses FindPythonInterp/FindPythonLibs (CMP0148), and Jazzy's ament `python.cmake` sets CMP0094 itself; `IN_LIST` (CMP0057) was already NEW at 3.5.1. CMP0128 still yields `-std=gnu++20`; CMP0151 makes the AUTOGEN include a system include; CMP0155 scans only with Ninja and GCC 14+; CMP0111 (imported target with no location) is diagnosed at generate time, which the Rolling configure here never reached. The `VERSION_LESS 3.7.0` block tests the running CMake, so it was already dead on both distros before commit 14; the commit does not change it.
+
+### Cross-model
+- Codex: failed (usage limit).
+- Gemini: ran; four suggestions, two of substance (tf2_ros `.h`, the extra grid copy); the rosdep and Qt-major ones are settled or part C.
+- Claude adversarial (fresh subagent): no must-fix; agreed on the lambdas, `FutureRelease`, GDAL, CMake; raised module scanning and `[=]`.
+
+### Findings
+- [ ] (suggestion) The 17 `tf2_ros/*.h` includes (`buffer.h` 12, `transform_listener.h` 3, `message_filter.h`, `create_timer_ros.h`) emit `#warning` on Rolling, and their `.hpp` forms exist on Jazzy: widen commit 12 or note them for part B — `test/test_transform_cache.cpp:15` and others
+- [ ] (suggestion) Set `CMAKE_CXX_SCAN_FOR_MODULES OFF` next to the C++20 line so Rolling (GCC 15, Ninja) and Jazzy build the same way; now proposed issue 8 — `CMakeLists.txt:5`
+- [ ] (suggestion) Jazzy-machine list: require Jazzy tf2 0.36.7 or later; check configure AND generate (CMP0111, CMP0151) with no new errors; compare the warning set before/after the cherry-pick (expect only `[=]`-captures-`this` deprecations) — progress.md Implementation, "Left for the Jazzy machine"
+- [ ] (suggestion) Proposed issue 1 wording: the `VERSION_LESS 3.7.0` block was dead before commit 14 (it tests the running CMake, 3.28.3 on Jazzy), not made dead by it — progress.md Implementation, "Proposed issues"
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 1 approved with no must-fix)
+**After**: publish
+**Decision**: publish
+
+Local Review `5ba2a53` approved. Its four suggestions are not fixed on this branch and go into the pull request: (1) the 17 `tf2_ros/*.h` includes go to part B with the other ROS API items (renaming them needs Jazzy tf2 0.36.7 or later, a constraint part B must state); (2) `CMAKE_CXX_SCAN_FOR_MODULES OFF` stays proposed issue 8, since it adds a setting rather than raising one; (3) the three additions to the Jazzy list are taken into the pull request body; (4) proposed issue 1 is reworded: the `VERSION_LESS 3.7.0` block was already dead on every CMake this project uses before commit 14. Codex failed (usage limit); Gemini and the adversarial pass ran.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 14:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #255 at `b4ad260`
+**Sources**: 2 (Local Review (Pre-Push) @ `0690583` (covers `b4ad260` via bookkeeping), CI rollup); no GitHub reviews, inline comments or conversation comments yet
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pre-push review's four suggestions were each decided in the newest `## Checkpoint` and are not re-opened: (1) the 17 `tf2_ros/*.h` includes go to part B; (2) `CMAKE_CXX_SCAN_FOR_MODULES OFF` stays proposed issue 8; (3) the Jazzy-list additions are in the PR body as items 6-8; (4) proposed issue 1 is reworded (PR body item 1 under "Proposed issues"). Checking (3) against geometry2's tags found the tf2 version claim inverted, below. `gh pr checks 255`: "no checks reported" (camp's workflow runs only on `jazzy`; Rolling CI is part D).
+
+### Findings
+- [ ] (suggestion, triage: Local Review @ `0690583` follow-up) PR body "Left for the Jazzy machine" item 6 says part A needs no newer Jazzy tf2 and only part B's `tf2_ros` renames need 0.36.7. geometry2 tags show the opposite: `tf2/utils.hpp` and `tf2/LinearMath/Quaternion.hpp` are absent at 0.36.0 and 0.36.6 and first present at 0.36.7, so part A's commit `036b5cf` needs Jazzy `tf2` 0.36.7 or later (as the review said); `tf2_ros/buffer.hpp` is absent through 0.36.12 and first present at 0.36.13, so part B's rename needs 0.36.13 or later (the Checkpoint's "0.36.7" for part B is also low). Fix the PR body item 6 (and the part B note at its end); while there, body line "`if(CMAKE_VERSION VERSION_LESS \"3.7.0\")` ... unreachable after commit 14" can match the reworded proposed issue 1 (already unreachable before it). PR-body-only edit; no code change — PR #255 body
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Asked "Shall I merge camp#255 into `rolling` and hand the backport to deadpool?", the owner answered: "yes, mere camp". The triage's one finding (the tf2 version note in the pull request body) was corrected in the body before the question. Merged without waiting for CI, per the port rule; no checks are reported on this pull request (camp's CI runs only on `jazzy` until part D). Part A of #248; the issue stays open for parts B to E.
