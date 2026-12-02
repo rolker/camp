@@ -261,3 +261,33 @@ Per-commit checks for the two commits the full run cannot isolate:
 ### Owner decisions
 
 - `package.xml` format 2 to 3: Jazzy supports format 3, so it falls under "similar settings". It is left for part C, which owns the format choice. Say if you want it raised in part A instead.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-02 14:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-248 at `0690583`
+**Base**: origin/rolling
+**Depth**: Standard (reason: 21 code/build files across camp, camp_map and the build; build-system and language-standard change; small line count)
+**Must-fix**: 0 | **Suggestions**: 4
+**Round**: 1 | **Ship**: recommended — no must-fix findings
+
+### What was checked
+- Lambdas (commits 1-5): each captures by copy what Qt 5's member-pointer `run` copied (`filename`, `level`/`viewport`, the `SharedPtr`, `grid`); `this` lifetime unchanged; Qt 5.15's `run(Functor)` returns `QFuture<decltype(functor())>`, so `QFuture<LoadResult>` (vector, raster) and `QFuture<void>` (gggs, occupancy, polygon) match their watchers/members; exceptions take the same `RunFunctionTask` path, so `loadFinished`'s no-result branch holds. The only cost: one extra `OccupancyGrid` copy on Qt 5 (already in the commit message). `check_worker_alt_stacks`, `check_pan_mode_at_launch`, `check_project_view_resize_anchor`, `check_hide_left_panel` run here: all OK.
+- Commits 6-11: `transform().m11()` equals `matrix().m11()`; `HighQualityAntialiasing` is ignored on 5.15; no OpenGL use left in `mainwindow.*`; `FutureRelease` is no longer an aggregate in C++20, so the constructor is needed; `OGRCreateCoordinateTransformation` and `GetName()` take const since GDAL 3.0; `<iomanip>` is used at lines 100/108.
+- Commit 12: all five tf2 `.hpp` exist on geometry2 `jazzy` (backport ros2/geometry2#723, 2024-12-19, first in 0.36.7); a Jazzy install older than that sync will not build.
+- Commit 15 (C++20): camp's own source has no `u8` literals, `std::result_of`, removed allocator members, `std::iterator`, enum-enum key arithmetic, compound ops on `volatile` (`crash_handler.cpp` only compares/assigns `volatile sig_atomic_t`), or C++20 library/language features; its `operator==` members (`astar.h:39`, `tile_address.h:43`) are const and symmetric, so no reversed-candidate ambiguity. It compiles old code in a new mode and relies on no feature GCC 13 lacks. `gz4d_geo.h` is identical on marine_autonomy `jazzy` and `rolling` and already passes the C++20 syntax check here; its `Angle` `operator==` templates resolve by partial ordering. Qt 5.15's `QtConcurrent` uses `decltype`, not `std::result_of`. New warnings only: `[=]` capturing `this` (`mainwindow.cpp:395,484`, `opacity_range_dialog.cpp`); no `-Werror`. No known C++20 break in Jazzy's rclcpp, tf2, message_filters, grid_map (Eigen 3.4), GDAL 3.8 or yaml-cpp 0.8; only the Jazzy build proves it.
+- Commit 14 (3.28): no extensionless sources (CMP0115); no `option()`, `CACHE`, `target_sources`, `add_subdirectory`, Boost, RPATH, Dart, FindCUDA, `exec_program`; no dependency config here uses FindPythonInterp/FindPythonLibs (CMP0148), and Jazzy's ament `python.cmake` sets CMP0094 itself; `IN_LIST` (CMP0057) was already NEW at 3.5.1. CMP0128 still yields `-std=gnu++20`; CMP0151 makes the AUTOGEN include a system include; CMP0155 scans only with Ninja and GCC 14+; CMP0111 (imported target with no location) is diagnosed at generate time, which the Rolling configure here never reached. The `VERSION_LESS 3.7.0` block tests the running CMake, so it was already dead on both distros before commit 14; the commit does not change it.
+
+### Cross-model
+- Codex: failed (usage limit).
+- Gemini: ran; four suggestions, two of substance (tf2_ros `.h`, the extra grid copy); the rosdep and Qt-major ones are settled or part C.
+- Claude adversarial (fresh subagent): no must-fix; agreed on the lambdas, `FutureRelease`, GDAL, CMake; raised module scanning and `[=]`.
+
+### Findings
+- [ ] (suggestion) The 17 `tf2_ros/*.h` includes (`buffer.h` 12, `transform_listener.h` 3, `message_filter.h`, `create_timer_ros.h`) emit `#warning` on Rolling, and their `.hpp` forms exist on Jazzy: widen commit 12 or note them for part B — `test/test_transform_cache.cpp:15` and others
+- [ ] (suggestion) Set `CMAKE_CXX_SCAN_FOR_MODULES OFF` next to the C++20 line so Rolling (GCC 15, Ninja) and Jazzy build the same way; now proposed issue 8 — `CMakeLists.txt:5`
+- [ ] (suggestion) Jazzy-machine list: require Jazzy tf2 0.36.7 or later; check configure AND generate (CMP0111, CMP0151) with no new errors; compare the warning set before/after the cherry-pick (expect only `[=]`-captures-`this` deprecations) — progress.md Implementation, "Left for the Jazzy machine"
+- [ ] (suggestion) Proposed issue 1 wording: the `VERSION_LESS 3.7.0` block was dead before commit 14 (it tests the running CMake, 3.28.3 on Jazzy), not made dead by it — progress.md Implementation, "Proposed issues"
