@@ -417,3 +417,15 @@ The two new suggestions (Local Review @ `67ac9c4`):
 
 ### False positives
 - None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:18 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (both open findings are classified fix-in-this-pull-request by triage; no scope change)
+**After**: findings
+**Decision**: address
+
+Address N1 (braces at `test/test_platform_icon.cpp:138`, removes the one new `-Wdangling-else` warning) and N2 (repository tests for the review-round fixes that have none). The four older suggestions O1 to O4 stay deferred to the follow-up topics the owner listed on 2026-12-01; the three paths that need the whole application stay for his run of it.
+
+Outside reviewers: Gemini and Codex were skipped in the post-build review (host: the cross-model cold read of the final diff follows before the merge question).
