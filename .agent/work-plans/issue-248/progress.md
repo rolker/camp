@@ -86,3 +86,15 @@ issue: 248
 The issue stays as the tracking issue and is delivered in parts, each a pull request to `rolling` saying `Part of #248`, as the Issue Review at `869b6e0` proposes. This drive's first part is **part A: the changes that are valid on Qt 5 and Jazzy today** (the five `QtConcurrent::run` lambdas, `transform().m11()`, the removed `.ui` flag, the aggregate's constructor, the GDAL `const`, `<iomanip>`, the tf2 `.hpp` renames, `cmake_minimum_required`), one fix per commit, each written to build on both distros. It needs nothing installed: it is checked here by per-file `g++ -fsyntax-only` against Qt 5, Qt 6 and Rolling headers, and built and tested on the owner's Jazzy machine when backported. Parts B (ROS API guards and `ament_target_dependencies`), C (Qt selection; needs `qt6-positioning-dev`, which the owner has been asked to install, and a local build of marine_colormap), D (CI) and E (the operator's hands-on test) follow.
 
 Host decisions within the review's actions, open to the owner's veto: `rqt_helm_manager` stays inside camp for the port (splitting it out would be a proposed issue); the Qt major is chosen as marine_colormap chooses it (rolker/marine_colormap#26); `surveypatterndetails.cpp:28` (`setAutoCompletion` given an alignment value) is not guessed at: it is left for part C, guarded for Qt 5 only, and the question in the issue stays the owner's. The counts in the issue body are stale against `8637172` (the review lists them); the plan uses the tree, not the issue's numbers.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-02 13:52 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `fcfc48a`
+
+Part A is 13 code commits (19 files): five `QtConcurrent::run` lambdas, `transform().m11()`, the `.ui` render hint, the unused `QOpenGLWidget` include, the `FutureRelease` constructor, GDAL `const`, `<iomanip>`, the tf2 `.hpp` renames, and the Qt rosdep keys in `package.xml`. Parts B to E are an overview only. Verified here by per-file `g++ -fsyntax-only` (Qt 5.15/C++17, Qt 5.15/C++20, Qt 6.10/C++20, Rolling includes, `uic` run): baseline 160/163/153 of 180 pass, dry run 170/173/169, nothing newly failing, remaining failures belong to parts B and C. `cmake_minimum_required` is moved out (CMake 4.2.3 only warns; owner may veto).
+
+Owner direction recorded (via the coordinator, 2026-12-02): "the qt6 dep has been installed. Make sure it gets added to the proper places in the package so rosdep picks it up". Handled as commit 13 in part A: `package.xml` is the only place camp declares dependencies (CI uses rosdep, no other list); all six keys (`qtbase5-dev`, `libqt5-svg-dev`, `qtpositioning5-dev`, `qt6-base-dev`, `qt6-svg-dev`, `qt6-positioning-dev`) listed unconditionally as `depend`, following the sibling marine_colormap_widgets; keys verified with `rosdep resolve` and rosdistro `base.yaml`.
+
+Left for the Jazzy machine: the real Qt 5 build and test run, rosdep on Ubuntu 24.04, an application smoke test, CI (numbered list is in the plan).
