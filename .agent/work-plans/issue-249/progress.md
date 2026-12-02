@@ -326,3 +326,15 @@ Round 3 of the pre-push review approved the branch (0 must-fix). Asked: "Push it
 His two behaviour decisions, asked at the same checkpoint: grids subscribing only while shown: "Keep, track the stale case" (the latched grid that stays stale after a hide and show goes into the follow-up issue text); unknown `--` arguments refused with exit 2: "Keep exit 2".
 
 Follow-up issue text still to draft for his approval: path-clear attribution orderings (including the `done` flag on the adopting feedback); `PythonExpression` on the raw `hide_left_panel` value; a message with no layers or a failed conversion leaving the last picture up; validating a GridMap message before `fromMessage` in both modes; the latched-grid stale case after a hide and show; `clearTrackHistory` drawing one segment from the pre-clear fix; the quality-ramp dialog allowing lo = 0.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 09:48 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: publish
+**Decision**: publish
+
+The owner changed how import pull requests are checked (2026-12-02): the pull request is prepared and reviewed on this machine, which cannot build Jazzy, then built, tested and merged by an agent on his Jazzy machine (deadpool). That replaces the local container build the previous Checkpoint waited for. Asked: "push camp 249 and open its pull request to `jazzy` for deadpool to build?" Owner's answer: "yes, push camp 249 and open the pr".
+
+State at the push: nothing on this branch has been compiled or run. After the push the branch belongs to the agent on deadpool (build, tests, fixes, merge); this machine does not push to it again. The four open suggestions of the round-3 Local Review and the follow-up issue list in the previous Checkpoint are still to be drafted for the owner's approval.
