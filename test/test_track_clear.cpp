@@ -78,6 +78,33 @@ TEST(TrackClear, KeepsTheLatestLocationAndTheLatestHeadingWhenSeparate)
   EXPECT_FLOAT_EQ(30.0f, history[3.5].heading);
 }
 
+TEST(TrackClear, AnOlderHeadingSampleWithALocationLeavesOnePointToDraw)
+{
+  // A GeoPose sample (or a fix and an orientation with one stamp) carries both a
+  // location and a heading. When it is the latest heading but an older location
+  // than the latest fix, keeping it whole would leave two located points, and
+  // NavSource::shapes() draws a line between them. Its heading must survive; its
+  // location must not.
+  LocationHistory history;
+  history[1.0] = fix(1.0, 43.0, -70.7, 10.0f);
+  history[2.0] = fix(2.0, 43.1, -70.7, 20.0f);
+  history[3.0] = fix(3.0, 43.2, -70.7);   // position only, no heading
+  EXPECT_EQ(1u, clearTrackHistory(history));
+  std::size_t located = 0;
+  for (const auto& sample : history)
+    located += sample.second.location.isValid() ? 1 : 0;
+  EXPECT_EQ(1u, located) << "more than one located point: a line is drawn";
+  // NavSource::location() and heading(): the newest sample with each
+  ASSERT_EQ(1u, history.count(3.0));
+  EXPECT_DOUBLE_EQ(43.2, history[3.0].location.latitude());
+  ASSERT_EQ(1u, history.count(2.0));
+  EXPECT_FLOAT_EQ(20.0f, history[2.0].heading);
+  EXPECT_FALSE(history[2.0].location.isValid());
+  // a second clear changes nothing
+  EXPECT_EQ(0u, clearTrackHistory(history));
+  EXPECT_EQ(2u, history.size());
+}
+
 TEST(TrackClear, AHistoryWithNoValidLocationKeepsItsHeading)
 {
   LocationHistory history;

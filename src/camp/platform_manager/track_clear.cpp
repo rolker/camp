@@ -22,8 +22,16 @@ std::size_t clearTrackHistory(LocationHistory& history)
   LocationHistory kept;
   if (latest_location != history.end())
     kept.insert(*latest_location);
-  if (latest_heading != history.end())
-    kept.insert(*latest_heading);
+  if (latest_heading != history.end() && latest_heading != latest_location)
+  {
+    // Kept for its heading only. A sample that has both (a GeoPose, or a fix and
+    // an orientation with one stamp) but is older than the latest location would
+    // otherwise leave a second located point, and two points draw a line.
+    LocationPositionHeadingTime heading_only = latest_heading->second;
+    heading_only.location = QGeoCoordinate();
+    heading_only.pos = QPointF();
+    kept.emplace(latest_heading->first, heading_only);
+  }
   history.swap(kept);
   return before - history.size();
 }

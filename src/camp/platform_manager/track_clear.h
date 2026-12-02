@@ -16,8 +16,10 @@ using LocationHistory = std::map<double, LocationPositionHeadingTime>;
 /// Clear the drawn track (NavSource's location history) without losing where
 /// the platform is: the latest sample with a valid location and the latest
 /// sample with a heading are kept (they may be the same one), so the
-/// platform's icon stays on the map until the next fix. One point draws no
-/// line. Returns the number of samples removed.
+/// platform's icon stays on the map until the next fix. A heading sample older
+/// than the latest location is kept without its location, so exactly one
+/// located point remains, and one point draws no line. Returns the number of
+/// samples removed.
 std::size_t clearTrackHistory(LocationHistory& history);
 
 /// What a "clear tracks" request removed, summed over the platforms.
