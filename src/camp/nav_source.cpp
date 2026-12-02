@@ -33,7 +33,7 @@ void NavSource::trySubscribe()
     for(auto topic: topics)
     {
       auto name = topic.first;
-      
+
       if(!pending_position_topic_.empty() && name == pending_position_topic_)
       {
         RCLCPP_INFO_STREAM(node_->get_logger(), "  Checking " << topic.first);
@@ -57,7 +57,7 @@ void NavSource::trySubscribe()
           }
         }
       }
-      
+
       if(!pending_orientation_topic_.empty() && name == pending_orientation_topic_)
       {
         for (auto topic_type: topic.second)

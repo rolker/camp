@@ -305,7 +305,7 @@ void Map::setMapItemParent(MapItem* child_item, MapItem* parent_item, int row)
     child_item->setParentItem(nullptr);
     endRemoveRows();
   }
- 
+
   if(parent_item)
   {
     auto parent_index = index(parent_item);

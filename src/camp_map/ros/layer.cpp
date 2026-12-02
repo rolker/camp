@@ -96,4 +96,3 @@ QPointF Layer::frameOriginInWebMercator(const std_msgs::msg::Header &header)
 
 } // namespace ros
 } // namespace camp
-

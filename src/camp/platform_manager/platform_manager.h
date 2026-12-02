@@ -42,7 +42,7 @@ signals:
 public slots:
   void updateBackground();
   void platformPosition(Platform * platform, QGeoCoordinate position);
-  
+
 private slots:
   void updatePlatform(marine_interfaces::msg::Platform platform);
   void on_tabWidget_currentChanged(int index);

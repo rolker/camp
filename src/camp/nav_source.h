@@ -47,7 +47,7 @@ public slots:
   void updateLocation(QGeoCoordinate const &location, float heading, double time);
   void updateProjectedPoints();
 
-  /// Set buffer duration in seconds 
+  /// Set buffer duration in seconds
   void setHistoryDuration(double duration);
   void updateSog(double sog);
   void trySubscribe();
@@ -84,7 +84,7 @@ private:
 
   /// Low resolution period in seconds between samples
   double low_resolution_period_ = 1.0;
-  
+
   QColor color_ = Qt::red;
   QColor dim_color_;
 

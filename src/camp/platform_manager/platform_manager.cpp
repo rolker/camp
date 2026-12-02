@@ -8,7 +8,7 @@ PlatformManager::PlatformManager(QWidget* parent):
   m_ui(new Ui::PlatformManager)
 {
   m_ui->setupUi(this);
-  
+
 }
 
 
@@ -108,4 +108,3 @@ void PlatformManager::platformPosition(Platform * platform, QGeoCoordinate posit
   if(m_ui->tabWidget->currentWidget() == platform)
     emit currentPlatformPosition(position);
 }
-  
