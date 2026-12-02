@@ -590,4 +590,36 @@ Codex ran once (`cross_model_review.sh --pr 250 --agents codex --no-progress`), 
 
 ### Findings
 - [x] (must-fix) Clear tracks can leave a drawn segment: `clearTrackHistory` keeps the whole latest-heading sample, location included. When that sample is older than the latest fix and also carries a location (a GeoPose sample, or a fix and an orientation stamped with the same time), two valid locations stay and `NavSource::shapes()` draws a line between them, against the header's "one point draws no line". Lead's judgment: real; no test covers that mixed case. — `src/camp/platform_manager/track_clear.cpp:25`
-- [ ] (must-fix) A Manual quality ramp with lo = 0 is accepted by the dialog (lo spin minimum 0, `opacity_range_dialog.cpp:61`) and by `setQualityRamp` (`normalizeManualRamp` only enforces hi > lo). The renderer divides by lo, so every cell renders grey at the floor alpha. The value is persisted, and on restart `readBathymetryStyle` rejects it (`bathymetry_render.cpp:366-367`, needs lo > 0) and silently falls back to the default ramp. Lead's judgment: real. — `src/camp_map/ros/grids/grid_map.cpp:433`
+- [x] (must-fix) A Manual quality ramp with lo = 0 is accepted by the dialog (lo spin minimum 0, `opacity_range_dialog.cpp:61`) and by `setQualityRamp` (`normalizeManualRamp` only enforces hi > lo). The renderer divides by lo, so every cell renders grey at the floor alpha. The value is persisted, and on restart `readBathymetryStyle` rejects it (`bathymetry_render.cpp:366-367`, needs lo > 0) and silently falls back to the default ramp. Lead's judgment: real. — `src/camp_map/ros/grids/grid_map.cpp:433` (deferred: owner's follow-up rolker/camp#254 (the quality-ramp dialog allows lo = 0), filed before this review; code left as is)
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 10:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ade29ea90613531ea, resume 2 of 3)
+
+**PR**: #250 at `110bf52`
+**Addressed**: Local Review at `3ef8d5c` (2026-12-02 10:44 -05:00)
+**Commits**: `110bf52`
+
+F1 is fixed in production code, with a new test. F2 is deferred to the owner's follow-up issue and its code is unchanged.
+
+**F1, track clear.** First I reproduced it with `TrackClear.AnOlderHeadingSampleWithALocationLeavesOnePointToDraw` in `test/test_track_clear.cpp`. The history has fixes with a heading at 1.0 and 2.0 and a position-only fix at 3.0. Before the fix, the clear left 2 located points, so `NavSource::shapes()` draws a line, and the heading sample at 2.0 kept its location. The test failed at both assertions (`test_track_clear` gave 7 passed, 1 failed).
+
+The fix, in `src/camp/platform_manager/track_clear.cpp`: when the newest heading sample is not the newest located sample, it is kept at its own time with `location` and `pos` cleared. Exactly one located point survives, the newest fix, so `NavSource::location()` still gives the icon its position. `NavSource::heading()` still finds the newest heading at its own stamp. A second clear removes nothing.
+
+I considered two other changes:
+- Copy the heading onto the newest fix and keep a single sample. Rejected: it gives the heading a stamp it never had, and changes what `heading()` reports.
+- Drop the older heading sample. Rejected: the icon loses its heading.
+
+The header comment in `track_clear.h` now states the rule ("a heading sample older than the latest location is kept without its location, so exactly one located point remains"). The first fix after a clear still joins the kept point; that is rolker/camp#253, the owner's follow-up, and is unchanged.
+
+With the fix, `test_track_clear` passes 8/8.
+
+Build and tests at `110bf52`: `MAKEFLAGS=-j4 timeout -k 30 1800 ./build.sh --parallel-workers 1` exited 0, with no warning in `track_clear`. `QT_QPA_PLATFORM=offscreen ROS_DOMAIN_ID=87 timeout -k 30 1500 ./test.sh --packages-select camp --parallel-workers 1 --ctest-args -j 2` gave "100% tests passed, 0 tests failed out of 66" and "Summary: 567 tests, 0 errors, 0 failures, 1 skipped": the baseline's 566 plus the new test. `pre-commit run --files` passed on the three changed files.
+
+**F2, Manual ramp lo = 0 in the dialog and `setQualityRamp`.** Not changed. The owner already filed it as rolker/camp#254 ("the quality-ramp dialog allows lo = 0"), and the host recorded it as deferred by that decision.
+
+### Actions
+- [x] Clear tracks keeps an older heading sample without its location, so one located point remains and no line is drawn; new test fails before, passes after — `src/camp/platform_manager/track_clear.cpp:25`
+- [x] Manual quality ramp with lo = 0 accepted by the dialog and `setQualityRamp` — `src/camp_map/ros/grids/grid_map.cpp:433` (deferred: owner's follow-up rolker/camp#254, filed before this review; code left as is)
