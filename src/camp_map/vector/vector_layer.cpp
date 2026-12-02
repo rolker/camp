@@ -231,6 +231,7 @@ void VectorLayer::loadFinished()
   struct FutureRelease
   {
     QFutureWatcher<LoadResult>& watcher;
+    explicit FutureRelease(QFutureWatcher<LoadResult>& w) : watcher(w) {}
     ~FutureRelease() { watcher.setFuture(QFuture<LoadResult>()); }
     FutureRelease(const FutureRelease&) = delete;
     FutureRelease& operator=(const FutureRelease&) = delete;
