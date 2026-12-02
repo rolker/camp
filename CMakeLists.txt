@@ -1338,7 +1338,8 @@ if(BUILD_TESTING)
   # a subscription only while shown (subscriber counts for shown, toggled and
   # default-hidden layers). Offscreen Qt and a real rclcpp node adopted by ros::Node,
   # so it links camp_map_ros, the ROS deps its headers need, GDAL and Qt
-  # Widgets/Positioning.
+  # Widgets/Positioning. (camp#249) Its GridMapMessages cases publish real GridMap
+  # messages and check the Layers model with QAbstractItemModelTester (Qt Test).
   ament_add_gtest(test_grid_layer_visibility
     test/test_grid_layer_visibility.cpp
   )
@@ -1362,6 +1363,7 @@ if(BUILD_TESTING)
     Qt5::Gui
     Qt5::Widgets
     Qt5::Positioning
+    Qt5::Test
     ${GDAL_LIBRARY}
   )
 

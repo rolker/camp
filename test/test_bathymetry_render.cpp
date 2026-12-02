@@ -376,6 +376,50 @@ TEST(BathymetryRender, MissingLayers)
   EXPECT_EQ(alphaOf(image.pixel(0, 0)), 64u);   // drawn, but as the worst case
 }
 
+TEST(BathymetryRender, ALayerOfTheWrongSizeIsRefused)
+{
+  // fromMessage copies a message's matrices unchecked, so a layer need not match the
+  // grid's size. The renderer reads every layer as size(0) x size(1): one that is not
+  // is refused (image untouched), not read out of range or quietly dropped.
+  const marine_colormap::Palette* viridis = marine_colormap::find_palette("viridis");
+  ASSERT_NE(viridis, nullptr);
+  const BathymetryStyle s = demoStyle();
+  grid_map::GridMap grid = flatGrid(10, 6, -44.4f, 0.1f);
+  ASSERT_TRUE(grid.isDefaultStartIndex());   // the start index is fine; only the size is not
+  QImage good;
+  ASSERT_TRUE(renderBathymetry(grid, s, *viridis, -59.4, -29.4, good));
+  grid.get("uncertainty") = grid_map::Matrix::Constant(6, 5, 0.1f);
+  EXPECT_FALSE(camp::ros::grids::gridStorageIsConsistent(grid));
+  QImage untouched;
+  EXPECT_FALSE(renderBathymetry(grid, s, *viridis, -59.4, -29.4, untouched));
+  EXPECT_TRUE(untouched.isNull());
+}
+
+TEST(BathymetryRender, ARangeTooSmallForAFloatScaleStillMapsLoAndHiToTheEnds)
+{
+  // hi - lo = 1e-38: 255 / (hi - lo) overflows the float scale to inf, so a cell at
+  // exactly lo gives t = 0 * inf = NaN. It must draw as palette entry 0, not reach the
+  // size_t index cast; a cell at hi (t = inf) draws as entry 255.
+  const marine_colormap::Palette* viridis = marine_colormap::find_palette("viridis");
+  ASSERT_NE(viridis, nullptr);
+  BathymetryStyle s = demoStyle();
+  s.hillshade = false;
+  s.water_surface = 10.0f;   // 10 m of water: 0.1 m uncertainty is in spec, full colour
+  grid_map::GridMap grid = flatGrid(3, 1, 0.0f, 0.1f);
+  grid.get("elevation")(0, 0) = 0.0f;      // exactly lo
+  grid.get("elevation")(1, 0) = 1e-38f;    // exactly hi
+  grid.get("elevation")(2, 0) = -1.0f;     // below lo
+  QImage image;
+  ASSERT_TRUE(renderBathymetry(grid, s, *viridis, 0.0, 1e-38, image));
+  const std::uint32_t first = compositePixel(viridis->sample(0.0f), 1.0f, QualityStyle{});
+  const std::uint32_t last = compositePixel(viridis->sample(1.0f), 1.0f, QualityStyle{});
+  ASSERT_NE(first, last);
+  // row i -> pixel x = rows - 1 - i
+  EXPECT_EQ(image.pixel(3 - 1 - 0, 0), first);
+  EXPECT_EQ(image.pixel(3 - 1 - 1, 0), last);
+  EXPECT_EQ(image.pixel(3 - 1 - 2, 0), first);
+}
+
 TEST(BathymetryRender, TheDemoGridRenderTimeIsRecorded)
 {
   const marine_colormap::Palette* viridis = marine_colormap::find_palette("viridis");
@@ -480,4 +524,27 @@ TEST(BathymetrySettings, AbsentIsPlainAndADoubtfulRampFallsBackWhole)
   EXPECT_FLOAT_EQ(s.ramp.b, camp::raster::kDefaultStandard.b);
   EXPECT_FLOAT_EQ(s.hillshade_exaggeration, BathymetryStyle().hillshade_exaggeration);
   EXPECT_FLOAT_EQ(s.alpha_floor, 1.0f);
+}
+
+TEST(BathymetrySettings, AStoredManualRampNeedsAPositiveLo)
+{
+  // A Manual ramp's lo is the reference the quality ratio divides by: lo = 0 would
+  // make every cell worst case, so a stored one falls back to the Standard default.
+  QTemporaryDir dir;
+  ASSERT_TRUE(dir.isValid());
+  QSettings settings(dir.path() + "/camp.ini", QSettings::IniFormat);
+  settings.beginGroup("MapItem");
+  settings.beginGroup("x");
+  settings.setValue("render_mode", "bathymetry");
+  settings.setValue("quality_ramp_kind", "manual");
+  settings.setValue("quality_lo", 0.0);
+  settings.setValue("quality_hi", 1.0);
+  const BathymetryStyle zero = readBathymetryStyle(settings);
+  EXPECT_EQ(zero.ramp.kind, OpacityRamp::Kind::Standard);
+  EXPECT_FLOAT_EQ(zero.ramp.a, camp::raster::kDefaultStandard.a);
+  settings.setValue("quality_lo", 0.25);
+  const BathymetryStyle kept = readBathymetryStyle(settings);
+  EXPECT_EQ(kept.ramp.kind, OpacityRamp::Kind::Manual);
+  EXPECT_FLOAT_EQ(kept.ramp.lo, 0.25f);
+  EXPECT_FLOAT_EQ(kept.ramp.hi, 1.0f);
 }
