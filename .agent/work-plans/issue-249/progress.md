@@ -354,3 +354,38 @@ First build and test of the branch, on the Jazzy machine. It covers items 1, 2, 
 - **Pre-commit** over `git diff --name-only origin/jazzy...HEAD`: trailing-whitespace and end-of-file-fixer rewrote 7 files. Each change is whitespace that was already on jazzy, none of it in lines this branch added, and `git diff -w` is empty. Committed as `8e9fe4d` ("hooks: ..."). check-xml, merge-conflict, mixed-line-ending, large-files, cmake-lint and no-commit-to-branch passed; check-yaml, yamllint and executables-have-shebangs had no files. A second run passes every hook. No pre-commit hook is installed in this clone, so commits here run none.
 - **Unknown option**: `QT_QPA_PLATFORM=offscreen timeout -k 5 20 install/camp/lib/camp/CCOMAutonomousMissionPlanner --no-such-option` printed "unknown option --no-such-option (the only option is --hide-left-panel)" and exited with status 2, before any window was built.
 - **CI**: `build-and-test` on `6a43d78` passed in 9 min 2 s (66/66 targets, 558 tests, 28 skipped, which agrees with the local result).
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 10:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #250 at `67ac9c4`
+**Depth**: Deep (reason: ~5,100 lines across 53 files; threading and lifetime in a GUI with an open crash issue, CAMP#215); scoped per handoff to what a machine that builds and runs CAMP can check, no cold whole-diff read
+**Must-fix**: 0 | **Suggestions**: 2
+
+Specialists: lead (build-machine checks below). No fresh Claude adversarial pass (scoped by the handoff). Gemini: skipped by the host: the cross-model cold read of the final diff follows at the pre-merge point. Codex: skipped by the host: the cross-model cold read of the final diff follows at the pre-merge point. Static analysis: the compiler's warnings from the first build (one in a new line, below). PR reviews and comments: none. CI on `67ac9c4` was pending when read (passed on `6a43d78`).
+
+Hooks commit `8e9fe4d`: whitespace only. `git diff -w --ignore-blank-lines` is empty. The 7 files change by trailing spaces, blank lines at the end of a file, and a final newline in `nav_source.h`. Nothing else is touched.
+
+Test suite at `67ac9c4`: `QT_QPA_PLATFORM=offscreen ROS_DOMAIN_ID=87 timeout -k 30 1500 ./test.sh --packages-select camp --parallel-workers 1 --ctest-args -j 2` gave "100% tests passed, 0 tests failed out of 66" and "Summary: 558 tests, 0 errors, 0 failures, 1 skipped".
+
+Review-requested fixes, against what ran:
+- Covered by repo tests: `7301050`, the renderBathymetry copy-unwrap (`AMovedGridIsDrawnAsTheSameGridUnwrapped`, pixel for pixel, hill shade on). The start-index half of `957f0a8` (same test, start (5,1)).
+- Run by hand, not tested in the repo: `3712867`. Run offscreen, `--no-such-option`, `--hide-left-panel --bogus`, `--ros-args -r __node:=camp_review -- --bogus` and `chart.tif --x` each exit 2 in about 0.17 s with the one stderr line and no node output, so MainWindow and ROSLink are never built. `check_hide_left_panel` pins only the wiring.
+- No repo test, exercised here by a bounded offscreen experiment (session scratchpad, a real GridMap on an adopted rclcpp node fed by a publisher, QAbstractItemModelTester in Fatal mode; 6/6 passed, three runs). `00e2bd2`: plain to bathymetry to plain and ten rapid toggles leave exactly the wanted children, the model stays valid, and ASan sees no use-after-free. `97dd4fc`: a message with no `elevation` layer removes the picture, sets the status "nothing drawn: no elevation layer for bathymetry", and the next good message restores both. `957f0a8` layer-size half: a 10x6 grid whose uncertainty layout is 6x5 is refused with the "do not match" status. `fromMessage` did not abort, because the Jazzy `libgrid_map_core.a` deb has no `__assert_fail` reference (built with NDEBUG). `7301050` in-place unwrap in `renderToData`: a moved grid with start (3,2) renders with a clean status (its pixels not compared). `bf5e579`: a message delivered before the deferred `readSettings` (a witness subscription confirms delivery) ends as the bathymetry composite. `dee5579`: a stored Manual ramp with lo 0 falls back to Standard, and lo 0.25 is kept. `217dea7`: with hi - lo = 1e-38 (scale inf), a cell at lo (NaN t) draws as palette entry 0 and a cell at hi as entry 255.
+- Not reached and not exercised: `050600c` (a null QImage needs a grid over about 23k x 23k, several GB). `000e35f` (Platform needs the whole application. Its queued `std::vector<QGeoCoordinate>` is registered before the connect, the pattern the field build ran with `std::vector<QPointF>`). The `~/clear_tracks` service answered from the GUI thread (PlatformManager needs the application. `test_track_clear` covers only `clearTrackHistory`). These remain for the owner's run of the application.
+
+Sanitizers: an ASan+UBSan build (`-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined`, Debug) of the 8 new GUI-side test targets plus the experiment, in a scratch build directory. Configure and build took about 3 min at `-j 4`. The first attempt reported a heap-buffer-overflow in `grid_map::GridMap::~GridMap`. That was a build artefact: Eigen turns `EIGEN_MALLOC_ALREADY_ALIGNED` off under `__SANITIZE_ADDRESS__`, so instrumented code freed with Eigen's handmade aligned free a block that the uninstrumented `libgrid_map_cv.so` had allocated with plain malloc. Rebuilt with `-DEIGEN_MALLOC_ALREADY_ALIGNED=1` to match the debs, all 8 targets (84 tests) and the experiment pass with 0 sanitizer reports. ThreadSanitizer was not attempted. Qt 5 and rclcpp are uninstrumented debs, so TSan cannot see QMutex or QtConcurrent happens-before edges, and every `mutex_`-guarded GridMap field would be reported. A useful TSan run needs an instrumented Qt, which is not cheap. The thread-safety claims (path callback emitting geopoints only, `clearTracksCallback` answering from the GUI thread, GridMap subscribe and unsubscribe on the GUI thread) stand on reading plus ASan-clean single-process runs.
+
+Round-3 open suggestions, whether to fix in this PR:
+- Validate a GridMap message before `fromMessage`, in both modes: no, follow-up. It is pre-existing on jazzy. The new evidence above (the deb's asserts are off, and bathymetry mode refuses a mis-sized layer) narrows the follow-up to the plain renderer and to `data.size()` against the layout.
+- OccupancyGrid stale after a hide and show: no, follow-up (the owner's subscribe-while-shown decision, with the stale case tracked).
+- `clearTrackHistory` draws one segment from the pre-clear fix: no, follow-up or a manual line. It is a field design choice.
+- The `done` flag not evaluated on the adopting feedback: no, fold it into the deferred path-clear attribution issue.
+- New warning `test/test_platform_icon.cpp:138` `-Wdangling-else`: yes, if a commit is being made anyway (suggestion 1). The fix is braces around a gtest assert in a line this PR adds, harmless at run time.
+
+### Findings
+- [ ] (suggestion) Brace the `if(beyond)` around `ASSERT_EQ` so the new test adds no `-Wdangling-else` warning. — `test/test_platform_icon.cpp:138`
+- [ ] (suggestion) Most review-round fixes have no repo test: the GridMap end-to-end paths (`00e2bd2`, `97dd4fc`, the layer-size half of `957f0a8`, the `renderToData` unwrap, `bf5e579`) and the `dee5579`/`217dea7` edge cases. The six cases of the review experiment show a cheap form (extend the `test_grid_layer_visibility` harness with a publisher, an earth transform and spin_some; two unit cases in `test_bathymetry_render`). Add them here or in a follow-up issue. — `test/test_grid_layer_visibility.cpp:78` / `test/test_bathymetry_render.cpp:451`
