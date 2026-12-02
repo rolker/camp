@@ -463,3 +463,32 @@ Not in scope and not done: `050600c`, `000e35f` and the `~/clear_tracks` service
 ### Actions
 - [x] Brace the `if(beyond)` body around `ASSERT_EQ`; the `-Wdangling-else` warning is gone — `test/test_platform_icon.cpp:138`
 - [x] Repository tests for the review-round fixes: 3 unit cases and 5 GridMap end-to-end cases; each fails with its fix reverted, except the `renderToData`-only unwrap (cannot be seen by output, by design) and 217dea7 in a non-sanitizer build (fails under float-cast-overflow) — `test/test_bathymetry_render.cpp:451` / `test/test_grid_layer_visibility.cpp:78`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 10:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae85412df81c66084, resume 1 of 3)
+
+**PR**: #250 at `f9fbcfd`
+**Depth**: Deep (reason: whole-diff classification as before, ~5,600 lines across 53 files; threading and lifetime in a GUI with an open crash issue, CAMP#215); scoped per handoff to the fix commits `1113321` and `b423a10`
+**Must-fix**: 0 | **Suggestions**: 1
+
+Specialists: lead read of `67ac9c4..f9fbcfd` and a suite run. Gemini: skipped by the host: test-only change; the cross-model cold read of the final diff follows before the merge question. Codex: skipped by the host: test-only change; the cross-model cold read of the final diff follows before the merge question. PR reviews and comments: none.
+
+No production code changed. `git diff --name-only 67ac9c4..f9fbcfd` is `CMakeLists.txt` (a comment, plus `Qt5::Test` on `test_grid_layer_visibility` only), three files under `test/` and `progress.md`. Nothing under `src/`, `launch/`, `cmake/`, `docs/` or `package.xml` changed.
+
+Tests at `f9fbcfd`: `QT_QPA_PLATFORM=offscreen ROS_DOMAIN_ID=87 timeout -k 30 1500 ./test.sh --packages-select camp --parallel-workers 1 --ctest-args -j 2` gave "100% tests passed, 0 tests failed out of 66" and "Summary: 566 tests, 0 errors, 0 failures, 1 skipped". All 8 new tests are OK. I compared `~/.config/camp_test` before and after the run. Neither `test_grid_layer_visibility.conf` (still 10:13) nor any new file changed; the files that were rewritten belong to tests already on jazzy.
+
+The new tests, judged as tests:
+- `1113321`: braces only. The `-Wdangling-else` warning is gone, as the fix pass reported from its rebuild.
+- Waits: every one is bounded. `waitFor` and `Feed::send` stop at 5 s each and return false, which fails an `ASSERT`. The toggle settle loop stops at 500 ms. The early-message loop stops at 5 s or 10 resends after the witness. A hang fails its own test, not the suite. No window: the tests run offscreen, set in `main` and by the environment.
+- Settings: `test_grid_layer_visibility` main points QSettings at a `QTemporaryDir` before any QSettings or Map is made. The new bathymetry settings case uses a temporary INI file. Neither leaves a file.
+- Does each test fail without its fix? I accept the fix pass's revert results; I did not rerun them. The two exceptions hold:
+  - The moved-grid case cannot see `renderToData`'s in-place unwrap alone. `renderBathymetry` unwraps its own copy whenever `!isDefaultStartIndex()`, so the picture is identical. The case does pin the visible behaviour of `7301050`: with both unwraps removed it fails on pixels. Its comment claims only "drawn unwrapped", so it states no more than it checks.
+  - The `217dea7` case passes on the old clamp in a normal build. The reason recorded in the progress entry is not quite right, though the conclusion stands. I compiled the old clamp alone with gcc at -O0 and -O2: the cast gives 2^63, not 0. `lut[2^63]` then aliases `lut[0]`, because 2^63 × sizeof(Entry) wraps to 0 mod 2^64 for any even entry size. Only `-fsanitize=float-cast-overflow` sees the defect. The test's name and comment do not say this limit (suggestion).
+- The `00e2bd2` case checks the model itself: `rowsRemoved` under the grid and a `QPersistentModelIndex` that must become invalid. It is stronger than the experiment's child-set check, which a raw `delete` would have passed.
+
+### Findings
+- [ ] (suggestion) The NaN palette-index test passes on the pre-fix clamp in a normal build. The old cast yields 2^63, and the address wraps to `lut[0]`. Only a `-fsanitize=float-cast-overflow` build catches a regression. Say so in the test comment, so a green run is not read as proof of the fix. — `test/test_bathymetry_render.cpp:401`
