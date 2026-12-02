@@ -1,6 +1,7 @@
 #include "mission_manager.h"
 #include "ui_mission_manager.h"
 #include <QGeoCoordinate>
+#include <iomanip>
 
 MissionManager::MissionManager(QWidget *parent)
   :camp_ros::ROSWidget(parent), m_ui(new Ui::MissionManager)
