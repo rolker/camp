@@ -400,6 +400,10 @@ TEST(BathymetryRender, ARangeTooSmallForAFloatScaleStillMapsLoAndHiToTheEnds)
   // hi - lo = 1e-38: 255 / (hi - lo) overflows the float scale to inf, so a cell at
   // exactly lo gives t = 0 * inf = NaN. It must draw as palette entry 0, not reach the
   // size_t index cast; a cell at hi (t = inf) draws as entry 255.
+  // Limit: in a normal build the old clamp also draws the lo cell as entry 0. With gcc
+  // on x86-64 the NaN cast gives 2^63, and the table offset then wraps to entry 0. So
+  // the lo-cell check catches a return of the old clamp only in a build with
+  // -fsanitize=float-cast-overflow; the hi and below-lo cells are checked in any build.
   const marine_colormap::Palette* viridis = marine_colormap::find_palette("viridis");
   ASSERT_NE(viridis, nullptr);
   BathymetryStyle s = demoStyle();
