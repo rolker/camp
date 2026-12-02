@@ -694,3 +694,17 @@ O1 to O4 stay deferred to rolker/camp#251, #252 and #253, as ruled at `f9fbcfd`.
 
 ### False positives
 - None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 11:32 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked first at the merge checkpoint with the decision summary: the owner chose "Hands-on first", and on the lo = 0 quality ramp (the cold read's F2) asked what the divide by lo means, then said to defer it so progress is not blocked: it stays with rolker/camp#254. The demo simulator ran with one boat (bluefin), navigation on, and CAMP from this branch's build; he tried it and said: "Camp works well enough for now". The demo stopped with exit 0 when CAMP closed, no processes left. Asked then: "Merge pull request 250 into jazzy?" Owner's answer: "Merge".
+
+State shown to him: reviews done with nothing open; CI `build-and-test` passing on `0f1593f`; local suite 66 of 66, "567 tests, 0 errors, 0 failures, 1 skipped"; known and shipped: F2 (#254); follow-ups #251 to #253 open.
+
+Outside reviewers: Codex ran as the cold read of the whole diff (2 findings: track clear, fixed in `110bf52`; lo = 0 ramp, deferred) and on the fix diff (none). Gemini did not run on this machine.
