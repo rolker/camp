@@ -534,3 +534,22 @@ The new suggestion is valid, fix here. The comment at `test/test_bathymetry_rend
 Address the comment at `test/test_bathymetry_render.cpp:400-402`: say that the NaN lo-cell check catches a regression of `217dea7` only in a `-fsanitize=float-cast-overflow` build, with the corrected reason (the cast gives 2^63 and the table offset wraps to entry 0). O1 to O4 are in rolker/camp#251, #252 and #253, confirmed open by triage.
 
 Outside reviewers: Gemini and Codex skipped in the re-review (host: test-only change; the cross-model cold read of the final diff follows before the merge question).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-02 10:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ade29ea90613531ea, resume 1 of 3)
+
+**PR**: #250 at `e02f5b3`
+**Addressed**: Integrated Review at `f9fbcfd` (2026-12-02 10:40 -05:00)
+**Commits**: `e02f5b3`
+
+This pass changed only a comment: no test logic and no production code. The comment on `BathymetryRender.ARangeTooSmallForAFloatScaleStillMapsLoAndHiToTheEnds` now states the test's limit. In a normal build the old clamp also draws the lo cell as entry 0: with gcc on x86-64 the NaN cast gives 2^63, and the table offset then wraps to entry 0. So the lo-cell check catches a return of the old clamp only in a `-fsanitize=float-cast-overflow` build. The hi and below-lo cells are checked in any build.
+
+Correction to my earlier `## Implementation` entry (at `b423a10`): it said the NaN-to-`size_t` cast "happens to give index 0". That is wrong. The cast gives 2^63, and `lut[2^63]` wraps to `lut[0]`, as the Local Review at `f9fbcfd` found. The conclusion stands: the old clamp draws entry 0 in a normal build, and only the sanitizer build shows the defect.
+
+Ran: `cmake --build ui_ws/build/camp --target test_bathymetry_render -j 4`, which rebuilt the one test file with no warnings. Then `QT_QPA_PLATFORM=offscreen timeout -k 10 120 ./test_bathymetry_render` once, which printed "[  PASSED  ] 20 tests." with exit 0. `pre-commit run --files test/test_bathymetry_render.cpp` passed. No full suite run was needed for a comment.
+
+### Actions
+- [x] State in the NaN palette-index test comment that the lo-cell check catches a regression of `217dea7` only under `-fsanitize=float-cast-overflow`, with the corrected reason (2^63 cast, offset wraps to entry 0) — `test/test_bathymetry_render.cpp:400`
