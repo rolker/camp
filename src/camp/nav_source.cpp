@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <QDebug>
 #include "ros/ros_context.h"
+#include "platform_manager/track_clear.h"
 
 NavSource::NavSource(const marine_interfaces::msg::NavSource& source, QObject* parent, QGraphicsItem *parentItem): camp_ros::ROSObject(parent), GeoGraphicsItem(parentItem)
 {
@@ -32,7 +33,7 @@ void NavSource::trySubscribe()
     for(auto topic: topics)
     {
       auto name = topic.first;
-      
+
       if(!pending_position_topic_.empty() && name == pending_position_topic_)
       {
         RCLCPP_INFO_STREAM(node_->get_logger(), "  Checking " << topic.first);
@@ -56,7 +57,7 @@ void NavSource::trySubscribe()
           }
         }
       }
-      
+
       if(!pending_orientation_topic_.empty() && name == pending_orientation_topic_)
       {
         for (auto topic_type: topic.second)
@@ -334,6 +335,14 @@ LocationPositionHeadingTime NavSource::heading() const
     else
       location_iterator++;
   return {};
+}
+
+std::size_t NavSource::clearTrack()
+{
+  prepareGeometryChange();
+  auto removed = camp::clearTrackHistory(location_history_);
+  GeoGraphicsItem::update();
+  return removed;
 }
 
 void NavSource::setHistoryDuration(double duration)

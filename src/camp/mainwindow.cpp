@@ -33,6 +33,7 @@
 
 #include <QCloseEvent>
 #include <QSettings>
+#include "left_panel.h"
 #include <QTimer>
 
 #include <QDebug>
@@ -221,6 +222,15 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
     emit closing();
     QMainWindow::closeEvent(event);
+}
+
+void MainWindow::hideLeftPanel()
+{
+    // mainSplitter is the central widget's horizontal splitter: pane 0 is the
+    // whole left column (leftSplitter), pane 1 the map (projectView). Called
+    // after the constructor restored the saved window state, from main() on
+    // --hide-left-panel, before the window is shown.
+    camp::collapseFirstPane(m_ui->mainSplitter);
 }
 
 void MainWindow::setWorkspace(const QString& path)
@@ -713,6 +723,11 @@ void MainWindow::activePlatformPosition(QGeoCoordinate position)
 void MainWindow::on_actionShowTail_triggered()
 {
     emit project->showTail(m_ui->actionShowTail->isChecked());
+}
+
+void MainWindow::on_actionClearTracks_triggered()
+{
+    m_ui->platformManager->clearTracks();
 }
 
 void MainWindow::onROSConnected(bool connected)

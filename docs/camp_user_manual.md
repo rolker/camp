@@ -38,6 +38,14 @@ ros2 launch camp camp_launch.py
 - CAMP also remembers the map zoom and centre and restores them next start. The
   map keeps its centre when the window is resized (maximized, dragged larger or
   smaller, or a side panel shown or hidden).
+- To start with the **left panel closed** (the logo, ROS link, platform tabs and the
+  mission and layer trees), add `hide_left_panel:=true` to the launch command
+  (the executable's option is `--hide-left-panel`). The map then takes the whole
+  window. This applies to that run only: drag the panel's edge to open it again,
+  and the next start opens it as usual.
+- `--hide-left-panel` is the executable's only option. If CAMP is started with any
+  other argument beginning with `--` (a typo, say), it prints `unknown option` and
+  exits at once, without opening a window.
 - CAMP is typically started as part of the operator launcher (see the boat's
   operator manual, *Starting the stack*), so you don't usually run it by hand.
 
@@ -74,6 +82,23 @@ survey area, depth soundings, and the distance/cross-track readout.](images/camp
 - The center/right is the **chart view** — the nautical chart (13283) with the boat
   drawn on it. The boat shows as a ship outline / track with its **speed over ground
   (SOG)**, and its currently followed path is drawn as it runs a mission.
+- The boat's outline is filled with its colour at half strength, with a black band
+  just inside the coloured edge, so it stands out on any chart or grid.
+- CAMP **removes the drawn path** once it no longer applies: when the boat leaves
+  autonomous mode (standby, manual), when the mission's navigation ends, when the
+  navigation task finishes or changes and no new path arrives within 5 s, or when
+  nothing (no heartbeat, no path) has been heard from the boat for 30 s. That 30 s
+  check starts only once CAMP has heard a heartbeat from the boat: a path from a
+  boat that has never sent one is not cleared by it. The times
+  can be changed in CAMP's settings file (group `Platform`:
+  `pathTaskChangeGraceSeconds`, `pathStaleHeartbeatSeconds`, and
+  `pathMaxAgeSeconds`, off by default).
+- **Tracks** are kept for two hours. **Settings > Clear tracks** wipes every boat's
+  track at once; each boat keeps its latest position and heading, so it stays on
+  the map. Nothing clears tracks automatically. The same is available as a ROS
+  service, for a script or a demo reset:
+  `ros2 service call /camp/clear_tracks std_srvs/srv/Trigger` (the reply says how
+  many track points were removed).
 
 ### The boat's tab (status)
 
@@ -94,6 +119,42 @@ Each boat gets a tab containing:
 - **Grids / costmaps** — the *Grid Manager* auto-discovers occupancy-grid / grid-map
   topics and draws them (e.g. the navigation costmap). Note: a costmap may read empty
   until a second subscriber attaches — a known lazy-publish quirk, not a CAMP fault.
+  - **A hidden grid is not received.** Unchecking a grid layer stops CAMP receiving
+    that topic. When you check it again it first shows the picture it had when you
+    hid it, **out of date and with nothing on the map saying so**, until the
+    publisher sends again: at once for a grid that is published once and kept
+    (latched), at the next update for a live one. A publisher that does neither
+    leaves the old picture up until it next publishes.
+  - Right-click a **grid map** layer for its *Colormap* and these entries:
+    - *Colour range follows the data* — checked when the colours stretch over each
+      message's own lowest-to-highest values. A settings file can pin a fixed range
+      instead (so the colours keep their meaning as new depths come in); the entry
+      is then unchecked, and choosing it releases the pin.
+    - *Render as bathymetry (quality as grey, hill shade)* — draws one picture from
+      the grid's `elevation` and `uncertainty` instead of one per layer: colour by
+      depth, and the uncertainty judged against the survey standard. A cell to
+      standard is full colour; up to twice the allowed uncertainty it fades to grey,
+      and beyond that it fades toward a quarter opacity. A cell with no uncertainty
+      is drawn grey at a quarter opacity; a cell with no depth is not drawn. A grid
+      with no `elevation` layer cannot be drawn this way: its picture is taken off the
+      map and the layer's status in the layer list reads *nothing drawn: no elevation
+      layer for bathymetry* until a message that has one arrives, or until you
+      uncheck *Render as bathymetry*.
+    - *Quality ramp (survey standard)…* — the standard (by default IHO S-44 Order
+      1a), or manual thresholds in metres, as for live coverage; its "transparent"
+      point is where the fade ends.
+    - *Hill shading* — shades slopes facing away from the light (on by default), so
+      the surface reads as a surface.
+    The last two are greyed out unless *Render as bathymetry* is checked. The choices
+    are remembered per layer across restarts.
+- **Stacking.** Layers are stacked by kind, whatever order they are found in: base
+  maps and charts at the bottom, data grids (grids, live coverage) above them, and
+  markers, polygons and AIS on top; within a kind the newest is on top. An order you
+  set by dragging in the layer list is kept.
+- **Which discovered layers start shown.** Layers CAMP discovers start shown. A
+  settings file can set `RosLayers/default_visible` to `false` so they start
+  hidden, except those it names (the simulation demo shows a single grid this
+  way). Once you show or hide a layer, CAMP remembers that for the layer.
 - **Collision Monitor** — draws the boat's reflex/collision-zone (slowdown / stop)
   polygons on the map. *(These are now published by the CA safety gate
   (`unh_marine_navigation#64`) that replaced the nav2 Collision Monitor; the overlay

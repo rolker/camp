@@ -4,6 +4,10 @@
 #include "nav_source.h"
 #include "ros/ros_context.h"
 #include "running_tasks/running_tasks_overlay.h"
+#include "running_tasks/running_tasks_view.h"
+#include "helm_manager/helm_manager.h"
+#include "platform_manager/path_clear_monitor.h"
+#include "platform_manager/platform_icon.h"
 
 #include <QDebug>
 
@@ -23,7 +27,19 @@ Platform::Platform(QWidget* parent, QGraphicsItem *parentItem):
   m_ui->splitter->setStretchFactor(1, 1);  // runningTasksView
   setAcceptHoverEvents(true);
   setZValue(6.0);
+  // Queued across threads: register the argument type explicitly rather than
+  // rely on moc's automatic container registration.
+  qRegisterMetaType<std::vector<QGeoCoordinate>>();
   connect(this, &Platform::pathUpdated, this, &Platform::updatePath, Qt::QueuedConnection);
+
+  // The planned path (received_global_plan) is only replaced, never cleared,
+  // by its publisher, so CAMP decides when it stops applying. The heartbeat's
+  // piloting mode is emitted on the ROS thread (queue it here); the task
+  // feedback is already on the GUI thread.
+  path_clear_monitor_ = new PathClearMonitor(PathClearMonitor::settingsFromQSettings(), this);
+  connect(m_ui->helmManager, &HelmManager::pilotingModeUpdated, path_clear_monitor_, &PathClearMonitor::pilotingModeUpdated, Qt::QueuedConnection);
+  connect(m_ui->runningTasksView, &RunningTasksView::tasksUpdated, path_clear_monitor_, &PathClearMonitor::tasksUpdated);
+  connect(path_clear_monitor_, &PathClearMonitor::clearPath, this, &Platform::clearPath);
 }
 
 Platform::~Platform()
@@ -38,18 +54,18 @@ QRectF Platform::boundingRect() const
 
 void Platform::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
 {
-  painter->save();
-  QPen p;
-  p.setCosmetic(true);
-  p.setColor(m_color);
-  p.setWidth(4);
-  painter->setPen(p);
-  painter->drawPath(shape());
-  painter->restore();
-
+  camp::paintPlatformIcon(painter, hullPath(), plannedPath(), m_color);
 }
 
 QPainterPath Platform::shape() const
+{
+  // Hit-testing and boundingRect cover both the hull and the planned path.
+  QPainterPath ret = hullPath();
+  ret.addPath(plannedPath());
+  return ret;
+}
+
+QPainterPath Platform::hullPath() const
 {
   QPainterPath ret;
   if(!m_nav_sources.empty())
@@ -84,17 +100,19 @@ QPainterPath Platform::shape() const
       drawShipOutline(ret, location.location, heading.heading, half_length - m_reference_x, half_width - m_reference_y, half_width + m_reference_y, half_length + m_reference_x);
     }
   }
+  return ret;
+}
 
+QPainterPath Platform::plannedPath() const
+{
+  QPainterPath path;
   if(!path_local_points_.empty())
   {
-    QPainterPath path;
     path.moveTo(path_local_points_.front());
     for(auto p: path_local_points_)
       path.lineTo(p);
-    ret.addPath(path);
   }
-
-  return ret;
+  return path;
 }
 
 void Platform::update(const marine_interfaces::msg::Platform& platform)
@@ -165,6 +183,20 @@ void Platform::updateProjectedPoints()
   setPos(0,0);
   for(auto ns: m_nav_sources)
     ns.second->updateProjectedPoints();
+}
+
+camp::TrackClearCount Platform::clearTracks()
+{
+  camp::TrackClearCount count;
+  count.platforms = 1;
+  prepareGeometryChange();
+  for(auto ns: m_nav_sources)
+  {
+    count.sources++;
+    count.points += ns.second->clearTrack();
+  }
+  GeoGraphicsItem::update();
+  return count;
 }
 
 void Platform::hoverEnterEvent(QGraphicsSceneHoverEvent* event)
@@ -280,22 +312,39 @@ void Platform::subscribeToPathTopic()
 
 void Platform::pathCallback(const nav_msgs::msg::Path::SharedPtr msg)
 {
-  path_geopoints_.clear();
-  std::vector<QPointF> path_local_points;
-
-  // [#59 PR6] Chart-independent projection (Web-Mercator scene; anchored item).
+  // ROS thread: build the geographic points (tf2 buffer only) and hand them to
+  // the GUI thread, which owns path_geopoints_ / path_local_points_ (clearPath()
+  // runs there too) and projects them: geoToPixel() maps through the parent
+  // item (mapFromScene), GUI-owned state that must not be touched from here.
+  std::vector<QGeoCoordinate> path_geopoints;
+  path_geopoints.reserve(msg->poses.size());
   for(const auto& p: msg->poses)
-  {
-    path_geopoints_.push_back(getGeoCoordinate(p.pose, p.header));
-    path_local_points.push_back(geoToPixel(path_geopoints_.back()));
-  }
-  emit pathUpdated(path_local_points);
-  
+    path_geopoints.push_back(getGeoCoordinate(p.pose, p.header));
+  emit pathUpdated(path_geopoints);
 }
 
-void Platform::updatePath(std::vector<QPointF> path_local_points)
+void Platform::updatePath(std::vector<QGeoCoordinate> path_geopoints)
 {
+  // [#59 PR6] Chart-independent projection (Web-Mercator scene; anchored item).
+  std::vector<QPointF> path_local_points;
+  path_local_points.reserve(path_geopoints.size());
+  for(const auto& g: path_geopoints)
+    path_local_points.push_back(geoToPixel(g));
   prepareGeometryChange();
-  path_local_points_ = path_local_points;
+  path_geopoints_ = std::move(path_geopoints);
+  path_local_points_ = std::move(path_local_points);
+  path_clear_monitor_->pathReceived(!path_local_points_.empty());
   GeoGraphicsItem::update();
+}
+
+void Platform::clearPath(QString reason)
+{
+  if(path_local_points_.empty() && path_geopoints_.empty())
+    return;
+  prepareGeometryChange();
+  path_geopoints_.clear();
+  path_local_points_.clear();
+  GeoGraphicsItem::update();
+  if(node_)
+    RCLCPP_INFO_STREAM(node_->get_logger(), objectName().toStdString() << ": cleared planned path: " << reason.toStdString());
 }

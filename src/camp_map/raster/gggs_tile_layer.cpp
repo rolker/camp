@@ -98,6 +98,7 @@ GggsTileLayer::GggsTileLayer(map::MapItem* parentItem, const QString& directory)
   // which is path-agnostic, so the absolute path works unchanged.
   directory_(QDir(directory).absolutePath())
 {
+  setDrawClass(map::DrawClass::Raster);   // survey data: over the basemaps, under vectors
   // [camp#195 / uma-ADR-0013 D4] Resident tile-footprint budget for eviction.
   // Default 512 MiB, operator-overridable (camp#117: a default, never an
   // un-changeable hardcode); 0 disables eviction (the pre-#195 unbounded

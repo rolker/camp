@@ -43,6 +43,7 @@ constexpr int kTileEvictionMultiplier = 4;
 MapTiles::MapTiles(map::MapItem* parentItem, const QString& label, const TileLayout& tile_layout):
   map::Layer(parentItem, label), tile_layout_(tile_layout)
 {
+  setDrawClass(map::DrawClass::Background);   // basemap tiles stay at the bottom
   tile_loader_ = new CachedTileLoader(this);
 
   connect(tile_loader_, &CachedTileLoader::pixmapLoaded, this, &MapTiles::tileLoaded);

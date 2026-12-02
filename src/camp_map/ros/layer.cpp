@@ -1,4 +1,5 @@
 #include "layer.h"
+#include <QSettings>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include "node.h"
 #include "marine_autonomy/gz4d_geo.h"
@@ -27,6 +28,36 @@ Layer::Layer(MapItem* parent, Node* node, const QString& object_name):
   map::Layer(parent, object_name), node_(node)
 {
 
+}
+
+const char* Layer::defaultVisibleKey()
+{
+  return "RosLayers/default_visible";
+}
+
+bool Layer::discoveredLayersDefaultVisible()
+{
+  QSettings settings;
+  return settings.value(defaultVisibleKey(), true).toBool();
+}
+
+void Layer::readSettings()
+{
+  map::Layer::readSettings();
+  // A layer the managers discovered (directly under the layer list) with nothing saved
+  // about its visibility starts as RosLayers/default_visible says; a saved `visible` key
+  // (the operator toggled it, or a seeded settings file lists it) wins either way, and a
+  // child of a ROS layer follows its parent as before.
+  if(dynamic_cast<Layer*>(parentMapItem()) != nullptr)
+    return;
+  QSettings settings;
+  settings.beginGroup("MapItem");
+  settings.beginGroup(settingsKey());
+  const bool saved = settings.contains("visible");
+  settings.endGroup();
+  settings.endGroup();
+  if(!saved && !discoveredLayersDefaultVisible())
+    setVisible(false);
 }
 
 
@@ -65,4 +96,3 @@ QPointF Layer::frameOriginInWebMercator(const std_msgs::msg::Header &header)
 
 } // namespace ros
 } // namespace camp
-

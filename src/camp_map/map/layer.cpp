@@ -15,7 +15,17 @@ namespace map
 Layer::Layer(MapItem* parent, const QString& object_name):
   MapItem(parent, object_name)
 {
+  // (field 2026-10-23) Vector is the highest class, so this is a no-op today; it
+  // keeps a Layer of any class correct should a class be added above Vector.
+  if(auto* m = parentMap())
+    m->placeInDrawClass(this);
+}
 
+void Layer::setDrawClass(DrawClass draw_class)
+{
+  draw_class_ = draw_class;
+  if(auto* m = parentMap())
+    m->placeInDrawClass(this);
 }
 
 void Layer::contextMenu(QMenu* menu)
