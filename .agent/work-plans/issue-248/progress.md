@@ -98,3 +98,57 @@ Part A is 13 code commits (19 files): five `QtConcurrent::run` lambdas, `transfo
 Owner direction recorded (via the coordinator, 2026-12-02): "the qt6 dep has been installed. Make sure it gets added to the proper places in the package so rosdep picks it up". Handled as commit 13 in part A: `package.xml` is the only place camp declares dependencies (CI uses rosdep, no other list); all six keys (`qtbase5-dev`, `libqt5-svg-dev`, `qtpositioning5-dev`, `qt6-base-dev`, `qt6-svg-dev`, `qt6-positioning-dev`) listed unconditionally as `depend`, following the sibling marine_colormap_widgets; keys verified with `rosdep resolve` and rosdistro `base.yaml`.
 
 Left for the Jazzy machine: the real Qt 5 build and test run, rosdep on Ubuntu 24.04, an application smoke test, CI (numbered list is in the plan).
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-02 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `fcfc48a`
+**Branch**: `feature/issue-248`
+**Repository**: rolker/camp
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Part A only, 13 one-fix commits in 19 files, every one a build break on Qt 6 / Rolling (or the owner-directed rosdep keys). Parts B to E are overview only. |
+| Issue alignment | Good | Covers the Issue Review's part A list except `cmake_minimum_required`, moved out with a reproduced reason (below). Owner's Qt 6 rosdep direction answered by commit 13. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document of its own written down; `.agents/README.md` is its guide). Design section: none." |
+| File targeting | Good | Every site re-read at `fb2e9de`: the five `run(this, &C::fn, ...)` lines, `projectview.cpp:58`, `mainwindow.ui:175`, `mainwindow.cpp:7` (only `QOpenGLWidget` use in file and header), `FutureRelease` at `vector_layer.cpp:231-238`, `vector_parse.cpp:686`, `mission_manager.cpp:99,107`, and the 11 tf2 `.h` lines in 8 files (grep finds no others; `tf2_ros/*.h` still exist on Rolling). |
+| Consequences | Good | Alt-stack check counts unchanged (one `QtConcurrent::run(` line per site, `install_thread_alt_stack()` stays first in each worker). No other dependency list (CI uses rosdep). |
+| Principle alignment | Good | Smallest both-distro text, no refactoring, code and records separate. No new tests: each fix is a compile break, and the existing gtests (`test_grid_layer_visibility`, `test_layer_draw_class`, the `test_gggs_*` and vector tests) run every touched worker on Jazzy. |
+| ADR compliance | Good | camp ADR-0002 (camp_map ROS-free) kept; marine_colormap ADR-0003 followed for the keys; #217 alt-stack rule kept; ADR-0013 entries. |
+| ROS conventions | Good | Format-2 `<depend>` on system rosdep keys is valid; tf2 `.hpp` names are the current upstream names (all five exist on geometry2 `jazzy`, re-checked with `gh api`). |
+
+### Checks made for the host's questions
+
+1. **Both distros, no behaviour change.**
+   - Lambdas: Qt 5.15 `run(Functor)` returns `QFuture<decltype(functor())>`, so `QFuture<LoadResult>` (vector, raster) and `QFuture<void>` (gggs, occupancy, polygon) are unchanged and match `future_watcher_` / `process_future_`. `this` is captured as the member-pointer form stored it; the workers are joined in the destructors either way. Arguments are captured by copy, as the member-pointer form copied them (`filename` QString, `grid` message, `data` shared_ptr; gggs init-captures snapshot the two members at the call, as before). `grid_map.cpp:86` is the in-tree precedent that already builds on Jazzy.
+   - `matrix()` to `transform()`: Qt 5 `QGraphicsView::matrix()` is `transform().toAffine()`, which copies m11 unchanged, so the value is identical under rotation or shear. ProjectView only scales anyway (`scale(1,-1)`, wheel zoom).
+   - `FutureRelease`: a local struct in `loadFinished()`, initialised once (`release_future{future_watcher_}`), no designated init anywhere. C++17 counts a deleted copy constructor as user-declared, not user-provided, so it is an aggregate there today. With the explicit constructor the same braces are direct-list-init in C++17 and C++20.
+   - GDAL `const`: `OGRCreateCoordinateTransformation(const OGRSpatialReference*, ...)` and `GetName() const` (header read here). The only other use in scope is `projected->GetName()`.
+   - Render hint: the viewport is never set to OpenGL (`setViewport` not used), and nothing reads `renderHints()` back, so dropping the deprecated 0x08 bit changes nothing on 5.15.
+2. **`package.xml`.** All nine keys involved resolve with `rosdep resolve --os=ubuntu:noble`: the six Qt keys, plus `libgdal-dev`, `libqt5-opengl-dev` and `opengl`. The Qt CMake configs map to the three packages per major (`dpkg -S`; Qt6 OpenGL, OpenGLWidgets, Concurrent, Xml and Test are in `qt6-base-dev`). The GL headers come in through `qtbase5-dev` and `qt6-base-dev`, which depend on `libgl-dev`, so no OpenGL key is missing. It is harmless today. Installing the other major does not change `find_package(Qt5 ...)`. The sibling's `jazzy` branch (`origin/jazzy`, 2026-11-23) already lists `qt6-base-dev`, and camp's Jazzy CI clones it and runs `rosdep install --from-paths src`, so Jazzy CI already installs Qt 6 base. Part C's rule is unaffected, as ADR-0003 says: "the build uses only the one `qt_gui_cpp` names". Format 2 allows unconditional `<depend>`. No condition is needed.
+3. **Verification.** The per-file method is sound: the same script, include set and flags both times, and moc regenerated per file. Every touched `.cpp` passes in all three configurations after the change except `mainwindow.cpp` under (Qt 5, C++17), which fails before and after on Rolling's `message_filters` `concept`. See finding 2.
+4. **`cmake_minimum_required`.** Reproduced with CMake 4.2.3 in a scratch dir: `VERSION 3.5.1` configures with only the deprecation warning, and `VERSION 3.4` is a hard error. CMake 4 removed compatibility below 3.5 only; 3.5 to 3.10 is deprecated, not removed. It is safe to leave for this part, and the proposed issue is the right place for it.
+5. **Jazzy list.** Complete for part A. `rolling` contains `jazzy`'s head `8637172`, so the 13 commits should cherry-pick cleanly. Item 2's gtests cover all five workers, including occupancy grid and polygon (`test_grid_layer_visibility`, `test_layer_draw_class`).
+
+### Findings
+
+1. **[Verification] Minor**: `syncheck.sh` runs `uic` once per output dir (`$OUT/gen/.done`). A per-commit before/after run that reuses an output dir compiles `mainwindow.cpp` against a stale `ui_mainwindow.h`, and then commit 7 is not checked. The plan should say that each run uses a fresh output dir, or deletes `.done`.
+2. **[Verification] Minor**: a pass/fail count cannot show anything about a touched file that fails both before and after. `mainwindow.cpp` (commits 7 and 8) is the only such file, under (Qt 5, C++17). The plan should name it as covered by (Qt 5, C++20) and (Qt 6, C++20) instead, so "each touched file in all three configurations" is not claimed for it.
+3. **[Consequences] Info**: on Qt 5 the lambda form copies a captured `OccupancyGrid` message up to three times: the capture, the by-value `run(Functor)` parameter, and the `StoredFunctorCall0` member. The member-pointer form copied it once. Behaviour is the same and the cost is small at grid rates. It can be noted in commit 4's message. Not a blocker.
+4. **[Consequences] Info**: ADR-0003's consequence ("`qtbase5-dev` must go when Rolling moves to an Ubuntu without Qt 5") now applies to camp's three Qt 5 keys too. Worth one line in commit 13's message.
+5. **[Scope] Info**: `libgdal-dev` stays a `build_depend`. The plan's "runtime must come too" reasoning applies to GDAL as well, but the owner's direction was about Qt, so it is out of part A. It is a candidate for the proposed-issue list, not a change here.
+
+### Summary
+
+Ready. All 13 changes are valid text on Qt 5.15 / C++17 and Qt 6.10 / C++20 and change no behaviour. The `package.xml` commit matches the sibling and is already exercised by Jazzy CI through `marine_colormap_widgets`. The two verification notes are small additions to the method, not blockers.
+
+### Recommended Actions
+
+- [ ] State in the plan or the implementation notes that each per-commit syntax-check run uses a fresh output dir, so `uic` runs again.
+- [ ] Name `mainwindow.cpp` under (Qt 5, C++17) as a known before-and-after failure, covered by the C++20 configurations.
+- [ ] Optional: in commit 13's message, mention the ADR-0003 consequence that the Qt 5 keys are dropped when Rolling's Ubuntu loses Qt 5. In commit 4's message, mention the extra copies on Qt 5.
