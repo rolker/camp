@@ -301,3 +301,19 @@ Per-commit checks for the two commits the full run cannot isolate:
 **Decision**: publish
 
 Local Review `5ba2a53` approved. Its four suggestions are not fixed on this branch and go into the pull request: (1) the 17 `tf2_ros/*.h` includes go to part B with the other ROS API items (renaming them needs Jazzy tf2 0.36.7 or later, a constraint part B must state); (2) `CMAKE_CXX_SCAN_FOR_MODULES OFF` stays proposed issue 8, since it adds a setting rather than raising one; (3) the three additions to the Jazzy list are taken into the pull request body; (4) proposed issue 1 is reworded: the `VERSION_LESS 3.7.0` block was already dead on every CMake this project uses before commit 14. Codex failed (usage limit); Gemini and the adversarial pass ran.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 14:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #255 at `b4ad260`
+**Sources**: 2 (Local Review (Pre-Push) @ `0690583` (covers `b4ad260` via bookkeeping), CI rollup); no GitHub reviews, inline comments or conversation comments yet
+**Cross-source confirmations**: 0
+**CI**: none
+
+The pre-push review's four suggestions were each decided in the newest `## Checkpoint` and are not re-opened: (1) the 17 `tf2_ros/*.h` includes go to part B; (2) `CMAKE_CXX_SCAN_FOR_MODULES OFF` stays proposed issue 8; (3) the Jazzy-list additions are in the PR body as items 6-8; (4) proposed issue 1 is reworded (PR body item 1 under "Proposed issues"). Checking (3) against geometry2's tags found the tf2 version claim inverted, below. `gh pr checks 255`: "no checks reported" (camp's workflow runs only on `jazzy`; Rolling CI is part D).
+
+### Findings
+- [ ] (suggestion, triage: Local Review @ `0690583` follow-up) PR body "Left for the Jazzy machine" item 6 says part A needs no newer Jazzy tf2 and only part B's `tf2_ros` renames need 0.36.7. geometry2 tags show the opposite: `tf2/utils.hpp` and `tf2/LinearMath/Quaternion.hpp` are absent at 0.36.0 and 0.36.6 and first present at 0.36.7, so part A's commit `036b5cf` needs Jazzy `tf2` 0.36.7 or later (as the review said); `tf2_ros/buffer.hpp` is absent through 0.36.12 and first present at 0.36.13, so part B's rename needs 0.36.13 or later (the Checkpoint's "0.36.7" for part B is also low). Fix the PR body item 6 (and the part B note at its end); while there, body line "`if(CMAKE_VERSION VERSION_LESS \"3.7.0\")` ... unreachable after commit 14" can match the reworded proposed issue 1 (already unreachable before it). PR-body-only edit; no code change — PR #255 body
