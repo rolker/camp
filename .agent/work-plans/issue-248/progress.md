@@ -317,3 +317,13 @@ The pre-push review's four suggestions were each decided in the newest `## Check
 
 ### Findings
 - [ ] (suggestion, triage: Local Review @ `0690583` follow-up) PR body "Left for the Jazzy machine" item 6 says part A needs no newer Jazzy tf2 and only part B's `tf2_ros` renames need 0.36.7. geometry2 tags show the opposite: `tf2/utils.hpp` and `tf2/LinearMath/Quaternion.hpp` are absent at 0.36.0 and 0.36.6 and first present at 0.36.7, so part A's commit `036b5cf` needs Jazzy `tf2` 0.36.7 or later (as the review said); `tf2_ros/buffer.hpp` is absent through 0.36.12 and first present at 0.36.13, so part B's rename needs 0.36.13 or later (the Checkpoint's "0.36.7" for part B is also low). Fix the PR body item 6 (and the part B note at its end); while there, body line "`if(CMAKE_VERSION VERSION_LESS \"3.7.0\")` ... unreachable after commit 14" can match the reworded proposed issue 1 (already unreachable before it). PR-body-only edit; no code change — PR #255 body
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: findings
+**Decision**: merge
+
+Asked "Shall I merge camp#255 into `rolling` and hand the backport to deadpool?", the owner answered: "yes, mere camp". The triage's one finding (the tf2 version note in the pull request body) was corrected in the body before the question. Merged without waiting for CI, per the port rule; no checks are reported on this pull request (camp's CI runs only on `jazzy` until part D). Part A of #248; the issue stays open for parts B to E.
