@@ -10,8 +10,15 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
-  <build_depend>qtpositioning5-dev</build_depend>
-  <build_depend>libqt5-svg-dev</build_depend>
+  <!-- Qt 5 and Qt 6 keys, unconditionally, as marine_colormap_widgets does
+       (its ADR-0003): the build uses one major, and rosdep cannot know which.
+       depend, not build_depend: the runtime libraries come with them. -->
+  <depend>qtbase5-dev</depend>
+  <depend>libqt5-svg-dev</depend>
+  <depend>qtpositioning5-dev</depend>
+  <depend>qt6-base-dev</depend>
+  <depend>qt6-svg-dev</depend>
+  <depend>qt6-positioning-dev</depend>
   <build_depend>libgdal-dev</build_depend>
   <depend>geometry_msgs</depend>
   <depend>grid_map_ros</depend>
