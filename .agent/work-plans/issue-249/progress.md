@@ -664,3 +664,33 @@ Checked by running:
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 10:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ad4832cdad7f2b7fa, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #250 at `0f1593f`
+**Sources**: 4 (Local Review @ `0f1593f` (track-clear fix, approved, 0 findings; Codex on the fix diff found nothing); Local Review @ `3ef8d5c` (Codex cold read of the whole diff, changes-requested, 2 must-fix, both since closed in their fix entry); Local Review @ `3ef8d5c` (the comment fix, approved, 0 findings); CI rollup @ `0f1593f`. No PR reviews, inline comments or conversation comments; no Copilot review requested.)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+fetch_pr_reviews.sh at `0f1593f`: 0 reviews, 0 conversation comments, one check run, `build-and-test`, still running (no conclusion). `review_progress.sh sources`: no open finding covers the head; the entries at `183703b`, `67ac9c4` and `f9fbcfd` are dropped as stale (code changed since), and every finding in them was ruled on by an earlier Integrated Review or is closed below.
+
+Closed since the previous Integrated Review (at `f9fbcfd`), checked in the code at this head:
+- The NaN palette-index test comment now states its limit (`test/test_bathymetry_render.cpp:403-406`, `e02f5b3`), with the corrected reason (2^63 cast, offset wraps to entry 0).
+- F1, clear tracks leaving two located points: fixed in `110bf52`. `clearTrackHistory` keeps an older heading sample with `location` and `pos` cleared, so exactly one located point remains (`src/camp/platform_manager/track_clear.cpp:25-34`); the new `TrackClear.AnOlderHeadingSampleWithALocationLeavesOnePointToDraw` failed before the fix and passes after; the suite gave 567 tests, 0 failures, 1 skipped. The Local Review at `0f1593f` read every consumer of the history and Codex re-read the fix with no finding.
+
+F2, a Manual quality ramp with lo = 0 accepted: valid, and deferred to rolker/camp#254, not counted as open on this pull request. #254 (open, filed by the owner's session at 2026-12-02 10:04 -05:00, before the cold read) covers it as Codex stated it, all three parts: the dialog's lo spin box allows 0 and `setQualityRamp` applies it (accepted); "draws as all grey now" (every cell worst case); "silently dropped later", the stored ramp falling back whole on the next start (the saved value replaced by the default). It also names the fix directions (the same lower limit in the dialog, or refuse the value with a message), and says it was deferred from this import by the owner. So the cold read added a severity rating (must-fix), not a new failure. For the merge question: the operator-visible path is new in this pull request. The dialog and its lo minimum of 0 are already on jazzy (`opacity_range_dialog.cpp` is not in the diff), but `GridMap::setQualityRamp`, the bathymetry renderer that draws lo = 0 as all grey, and the `readBathymetryStyle` rejection that drops it on restart are all added here. Merging ships that known behaviour until #254 is done, which the owner should confirm as its own yes or no. The dialog is shared with the raster opacity ramp, so a lower limit there needs checking against that use too.
+
+O1 to O4 stay deferred to rolker/camp#251, #252 and #253, as ruled at `f9fbcfd`. `050600c`, `000e35f`, the `~/clear_tracks` service and a live track clear stay with the owner's run of the application.
+
+### Findings
+- [x] (must-fix, Local Review @ `3ef8d5c`, codex, F1) Clear tracks could leave two located points and draw a segment when the latest heading sample also carried a location. — `src/camp/platform_manager/track_clear.cpp:25` (fixed in `110bf52`)
+- [x] (must-fix, Local Review @ `3ef8d5c`, codex, F2) A Manual quality ramp with lo = 0 is accepted by the dialog and `setQualityRamp`, draws every cell grey, and is silently replaced by the default on restart. — `src/camp_map/ros/grids/grid_map.cpp:433`, `src/camp_map/raster/opacity_range_dialog.cpp:61` (deferred: rolker/camp#254, the owner's follow-up filed before the cold read, whose text covers all three parts; the owner confirms at the merge question)
+- [x] (suggestion, Local Review @ `f9fbcfd`) State the NaN palette-index test's sanitizer-only limit in its comment. — `test/test_bathymetry_render.cpp:400` (fixed in `e02f5b3`)
+
+### False positives
+- None.
