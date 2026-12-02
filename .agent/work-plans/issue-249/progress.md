@@ -553,3 +553,25 @@ Ran: `cmake --build ui_ws/build/camp --target test_bathymetry_render -j 4`, whic
 
 ### Actions
 - [x] State in the NaN palette-index test comment that the lo-cell check catches a regression of `217dea7` only under `-fsanitize=float-cast-overflow`, with the corrected reason (2^63 cast, offset wraps to entry 0) — `test/test_bathymetry_render.cpp:400`
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-02 10:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent ae85412df81c66084, resume 2 of 3)
+
+**PR**: #250 at `3ef8d5c`
+**Depth**: Deep (reason: whole-diff classification as before, ~5,600 lines across 53 files; threading and lifetime in a GUI with an open crash issue, CAMP#215); scoped per handoff to the comment commit `e02f5b3`
+**Must-fix**: 0 | **Suggestions**: 0
+
+Specialists: lead read of `f9fbcfd..3ef8d5c`. Gemini: skipped by the host: comment-only change; the cross-model cold read of the final diff follows before the merge question. Codex: skipped by the host: comment-only change; the cross-model cold read of the final diff follows before the merge question.
+
+Outside `.agent/`, the range changes 4 added comment lines in `test/test_bathymetry_render.cpp` (lines 403 to 406) and nothing else. No test logic and no production code changed.
+
+The wording is correct against what I measured. With gcc on x86-64 the NaN cast gives 2^63, the table offset wraps to entry 0, and so the old clamp also draws the lo cell as entry 0. Only a `-fsanitize=float-cast-overflow` build catches a return of the old clamp at that cell. "The hi and below-lo cells are checked in any build" is accurate: those assertions run everywhere and claim nothing more. The fix pass's Implementation entry also corrects its earlier "index 0" wording.
+
+Tests: none run in this review; none are needed for a comment-only change. The fix pass rebuilt `test_bathymetry_render` alone (no warnings) and ran it once offscreen: "[  PASSED  ] 20 tests.", exit 0.
+
+### Findings
+- [ ] No issues found. LGTM.
