@@ -522,3 +522,15 @@ The new suggestion is valid, fix here. The comment at `test/test_bathymetry_rend
 
 ### False positives
 - None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 10:39 -05:00
+**By**: Claude Code Agent (claude-fable-5-2)
+**Decided-by**: host (the one open finding is a comment sentence, classified fix-in-this-pull-request by triage; no scope change)
+**After**: findings
+**Decision**: address
+
+Address the comment at `test/test_bathymetry_render.cpp:400-402`: say that the NaN lo-cell check catches a regression of `217dea7` only in a `-fsanitize=float-cast-overflow` build, with the corrected reason (the cast gives 2^63 and the table offset wraps to entry 0). O1 to O4 are in rolker/camp#251, #252 and #253, confirmed open by triage.
+
+Outside reviewers: Gemini and Codex skipped in the re-review (host: test-only change; the cross-model cold read of the final diff follows before the merge question).
