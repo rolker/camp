@@ -152,3 +152,13 @@ Ready. All 13 changes are valid text on Qt 5.15 / C++17 and Qt 6.10 / C++20 and 
 - [ ] State in the plan or the implementation notes that each per-commit syntax-check run uses a fresh output dir, so `uic` runs again.
 - [ ] Name `mainwindow.cpp` under (Qt 5, C++17) as a known before-and-after failure, covered by the C++20 configurations.
 - [ ] Optional: in commit 13's message, mention the ADR-0003 consequence that the Qt 5 keys are dropped when Rolling's Ubuntu loses Qt 5. In commit 4's message, mention the extra copies on Qt 5.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan review's verdict is ready; its two minor findings are verification method and go to the implementation as corrections)
+**After**: plan
+**Decision**: proceed
+
+Plan `fcfc48a`, Plan Review `d3dc5a8` (ready). Corrections for the implementation: a fresh output directory for every syntax-check run so `uic` regenerates; name `mainwindow.cpp` under Qt 5 / C++17 as a known before-and-after failure (Rolling's `message_filters` needs C++20), covered by the two C++20 configurations. The two info items become one line each in commit messages (commit 4: the occupancy-grid lambda may copy the message up to three times on Qt 5; commit 13: drop the Qt 5 keys when Rolling's Ubuntu no longer has Qt 5, as ADR-0003 of marine_colormap says). `libgdal-dev` build-only goes on the proposed-issue list. `cmake_minimum_required` stays out of part A (owner asked; no answer yet; the review confirms CMake 4 only warns from 3.5 up).
