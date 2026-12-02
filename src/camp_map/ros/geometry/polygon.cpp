@@ -64,7 +64,7 @@ void Polygon::polygonCallback(const geometry_msgs::msg::PolygonStamped::SharedPt
     return;
   if(!process_future_.isRunning())
   {
-    process_future_ = QtConcurrent::run(this, &Polygon::processPolygon, data);
+    process_future_ = QtConcurrent::run([this, data]() { processPolygon(data); });
   }
 }
 
