@@ -683,7 +683,7 @@ std::vector<ParsedLayer> parseVectorLayers(GDALDataset *dataset,
         // [#152] One transformation per layer, freed by RAII at end-of-layer.
         // The original destroyed none, leaking one PROJ pipeline per layer.
         std::unique_ptr<OGRCoordinateTransformation, OGRCTDeleter> unprojectTransformation;
-        if(OGRSpatialReference *projected = layer->GetSpatialRef())
+        if(const OGRSpatialReference *projected = layer->GetSpatialRef())
         {
             OGRSpatialReference wgs84;
             wgs84.SetWellKnownGeogCS("WGS84");
