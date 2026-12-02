@@ -492,3 +492,33 @@ The new tests, judged as tests:
 
 ### Findings
 - [ ] (suggestion) The NaN palette-index test passes on the pre-fix clamp in a normal build. The old cast yields 2^63, and the address wraps to `lut[0]`. Only a `-fsanitize=float-cast-overflow` build catches a regression. Say so in the test comment, so a green run is not read as proof of the fix. — `test/test_bathymetry_render.cpp:401`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-02 10:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ad4832cdad7f2b7fa, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #250 at `f9fbcfd`
+**Sources**: 2 (Local Review @ `f9fbcfd` (PR mode, Jazzy machine, approved, 1 suggestion); CI rollup @ `f9fbcfd`. No PR reviews, inline comments or conversation comments; no Copilot review requested.)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+fetch_pr_reviews.sh at `f9fbcfd`: 0 reviews, 0 conversation comments, one check run, `build-and-test`, still running (no conclusion). `review_progress.sh sources`: one open finding from the Local Review at `f9fbcfd` (exact coverage), no candidates; the round-3 pre-push entry (`183703b`) and the Local Review at `67ac9c4` are dropped as stale, because `b423a10` changed `CMakeLists.txt` and `test/`.
+
+Closed since the previous Integrated Review (at `67ac9c4`), checked in the code at this head: N1, the braces, are at `test/test_platform_icon.cpp:138-141` (`1113321`). N2, the repository tests for the review-round fixes, are 3 unit cases in `test/test_bathymetry_render.cpp` and 5 `GridMapMessages` cases in `test/test_grid_layer_visibility.cpp` (`b423a10`), each with a recorded revert result in the fix pass's Implementation entry; the Local Review at `f9fbcfd` checked the bounded waits, the offscreen runs, the QSettings isolation and the two stated exceptions. The four older suggestions O1 to O4 now have filed follow-up issues, confirmed open with `gh issue view`: O1 and O2 are in rolker/camp#252, O3 is rolker/camp#253, O4 is in rolker/camp#251 (its body names the `done` flag on the adopting feedback). Not in scope, unchanged: `050600c`, `000e35f` and the `~/clear_tracks` service stay with the owner's run of the application.
+
+The new suggestion is valid, fix here. The comment at `test/test_bathymetry_render.cpp:400-402` says a NaN cell "must draw as palette entry 0, not reach the size_t index cast", but a normal build of the old clamp also draws entry 0 (the cast gives 2^63 and `lut[2^63]` wraps to `lut[0]`), so this case catches a regression of `217dea7` only in a `-fsanitize=float-cast-overflow` build. Its other two cells (hi to 255, below lo to 0) are real checks in any build, so the test stays; only its comment must say the limit. The fix pass's recorded reason ("happens to give index 0") is corrected by the Local Review; the corrected wording belongs in the comment.
+
+### Findings
+- [ ] (suggestion, Local Review @ `f9fbcfd`) Add one or two sentences to the test comment: in a normal build the old clamp also lands on entry 0 (the NaN cast gives 2^63 and the table offset wraps to `lut[0]`), so the lo-cell check catches a regression of `217dea7` only when built with `-fsanitize=float-cast-overflow`; a green normal run is not proof of the fix. Comment only, no code change. — `test/test_bathymetry_render.cpp:400`
+- [x] (suggestion, Integrated Review @ `67ac9c4`, N1) Brace the `if(beyond)` body around `ASSERT_EQ`. — `test/test_platform_icon.cpp:138` (fixed in `1113321`)
+- [x] (suggestion, Integrated Review @ `67ac9c4`, N2) Repository tests for the review-round fixes. — `test/test_bathymetry_render.cpp` / `test/test_grid_layer_visibility.cpp` (fixed in `b423a10`)
+- [x] (suggestion, Local Review (Pre-Push) round 3 @ `183703b`, O1) Malformed GridMap messages read out of range before or outside the bathymetry guard. — `src/camp_map/ros/grids/grid_map.cpp:196` (deferred: rolker/camp#252)
+- [x] (suggestion, Local Review (Pre-Push) round 3 @ `183703b`, O2) A latched grid can stay stale after a hide and show. — `src/camp_map/ros/grids/occupancy_grid.cpp:148` (deferred: rolker/camp#252)
+- [x] (suggestion, Local Review (Pre-Push) round 3 @ `183703b`, O3) The first fix after a track clear draws a segment from the pre-clear position. — `src/camp/nav_source.cpp:340` (deferred: rolker/camp#253)
+- [x] (suggestion, Local Review (Pre-Push) round 3 @ `183703b`, O4) The `done` flag is not evaluated on the feedback that adopts an unattributed path. — `src/camp/platform_manager/path_clear_policy.cpp:98` (deferred: rolker/camp#251)
+
+### False positives
+- None.
