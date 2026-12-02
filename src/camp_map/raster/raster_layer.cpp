@@ -178,7 +178,7 @@ void RasterLayer::loadFile(const QString& filename)
 
   load_status_ = "loading...";   // [camp#181] composed with the anchor part
   updateStatus();
-  future_watcher_.setFuture(QtConcurrent::run(this, &RasterLayer::loadAndReprojectFile, filename));
+  future_watcher_.setFuture(QtConcurrent::run([this, filename]() { return loadAndReprojectFile(filename); }));
 }
 
 RasterLayer::LoadResult RasterLayer::loadAndReprojectFile(const QString& filename)
