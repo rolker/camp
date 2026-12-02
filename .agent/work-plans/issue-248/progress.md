@@ -291,3 +291,13 @@ Per-commit checks for the two commits the full run cannot isolate:
 - [ ] (suggestion) Set `CMAKE_CXX_SCAN_FOR_MODULES OFF` next to the C++20 line so Rolling (GCC 15, Ninja) and Jazzy build the same way; now proposed issue 8 — `CMakeLists.txt:5`
 - [ ] (suggestion) Jazzy-machine list: require Jazzy tf2 0.36.7 or later; check configure AND generate (CMP0111, CMP0151) with no new errors; compare the warning set before/after the cherry-pick (expect only `[=]`-captures-`this` deprecations) — progress.md Implementation, "Left for the Jazzy machine"
 - [ ] (suggestion) Proposed issue 1 wording: the `VERSION_LESS 3.7.0` block was dead before commit 14 (it tests the running CMake, 3.28.3 on Jazzy), not made dead by it — progress.md Implementation, "Proposed issues"
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-02 14:17 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (round 1 approved with no must-fix)
+**After**: publish
+**Decision**: publish
+
+Local Review `5ba2a53` approved. Its four suggestions are not fixed on this branch and go into the pull request: (1) the 17 `tf2_ros/*.h` includes go to part B with the other ROS API items (renaming them needs Jazzy tf2 0.36.7 or later, a constraint part B must state); (2) `CMAKE_CXX_SCAN_FOR_MODULES OFF` stays proposed issue 8, since it adds a setting rather than raising one; (3) the three additions to the Jazzy list are taken into the pull request body; (4) proposed issue 1 is reworded: the `VERSION_LESS 3.7.0` block was already dead on every CMake this project uses before commit 14. Codex failed (usage limit); Gemini and the adversarial pass ran.
