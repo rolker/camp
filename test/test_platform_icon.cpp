@@ -136,7 +136,9 @@ TEST(PlatformIcon, NothingDrawnBeyondTheOldOutline)
     {
       bool beyond = x < 17 || x > 62 || y > 82 || y < 7;
       if(beyond)
+      {
         ASSERT_EQ(img.pixelColor(x, y), kBackground) << "drawn at " << x << "," << y;
+      }
     }
   // Outside the left side, beside the hull: background.
   EXPECT_TRUE(pixelIs(img, 16, 60, kBackground));
