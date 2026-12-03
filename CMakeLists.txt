@@ -26,7 +26,6 @@ find_package(marine_nav_interfaces REQUIRED)
 find_package(marine_nav_tasks REQUIRED)
 
 find_package(qt_gui_cpp REQUIRED)
-find_package(rosgraph_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(rqt_gui_cpp REQUIRED)
 find_package(tf2 REQUIRED)
