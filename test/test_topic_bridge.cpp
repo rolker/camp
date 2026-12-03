@@ -566,10 +566,10 @@ TEST_F(TopicBridgeTest, tfDispatcherStandaloneDispatchesGatedOnTf)
 // TransformListener construction (rolker/unh_marine_autonomy#415 cause 14)
 // ---------------------------------------------------------------------------
 
-// The fixture's listener must subscribe to /tf from the fixture's node, as
-// camp's NodeThread listener does from camp's node. On Rolling, passing the
-// raw node pointer compiles silently and makes the listener create a hidden
-// node of its own; this catches that form.
+// The fixture's listener must subscribe to /tf from the fixture's node. On
+// Rolling, passing the raw node pointer compiles silently and makes the
+// listener create a hidden node of its own; this catches that form in the
+// fixture. camp's own NodeThread listener is checked in test_node_thread.
 TEST_F(TopicBridgeTest, transformListenerSubscribesFromTheNodeItself)
 {
   const std::string name = node->get_name();
