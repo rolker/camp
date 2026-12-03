@@ -30,7 +30,9 @@ find_package(rosgraph_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(rqt_gui_cpp REQUIRED)
 find_package(tf2 REQUIRED)
-find_package(tf2_ros REQUIRED)
+# 0.36.13: the Jazzy release that first ships the tf2_ros/*.hpp headers camp
+# includes. Its config-version file accepts any newer version (Rolling, Lyrical).
+find_package(tf2_ros 0.36.13 REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 
