@@ -1370,3 +1370,11 @@ Part D code is a6690d3 (.github/workflows/ci.yml). Checked: yamllint clean (acti
 
 ### Findings
 - [ ] (suggestion) rosdep installs the test_depends of all 16 dependency packages built with BUILD_TESTING=OFF; with no -r, an unresolvable third-party test-only key would fail the job (all resolve today; flagged by codex, gemini and Claude adversarial; deferrable) — `.github/workflows/ci.yml:210`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: pre-push review approved, 0 must-fix; CI on the PR is the real check of a workflow change)
+**After**: publish
+**Decision**: publish
