@@ -23,7 +23,7 @@ Doxygen docs will be at: [./docs_build/output/camp/generated/doxygen/html/index.
 
 ## Software architecture
 
-Qt based (Qt 5 on Jazzy, Qt 6 on Rolling), using QGraphics for the map display and a Model/View (MV) architecture for listing items in a MV view.
+Qt based (the Qt major `qt_gui_cpp` uses: Qt 5 on Jazzy, Qt 6 on Lyrical, Rolling and later), using QGraphics for the map display and a Model/View (MV) architecture for listing items in a MV view.
 
 The map view is provided by MapView which implements a QGraphicsView.
 
