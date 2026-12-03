@@ -251,14 +251,14 @@ target_link_libraries(CCOMAutonomousMissionPlanner
 )
 
 target_link_libraries(CCOMAutonomousMissionPlanner
-    Qt5::Widgets
-    Qt5::Concurrent
-    Qt5::Network
-    Qt5::Positioning
-    Qt5::Svg
+    Qt::Widgets
+    Qt::Concurrent
+    Qt::Network
+    Qt::Positioning
+    Qt::Svg
 )
 
-target_link_libraries(CCOMAutonomousMissionPlanner ${QT_LIBRARIES} ${GDAL_LIBRARY} yaml-cpp)
+target_link_libraries(CCOMAutonomousMissionPlanner ${GDAL_LIBRARY} yaml-cpp)
 
 # [#59 PR3a] Deployed camp adopts the shared map framework. camp_map_ros links
 # camp_map transitively and propagates the src/camp_map PUBLIC include path, so the
@@ -301,9 +301,8 @@ target_link_libraries(rqt_helm_manager
 )
 
 target_link_libraries(rqt_helm_manager
-  ${QT_LIBRARIES}
-  Qt5::Core
-  Qt5::Widgets
+  Qt::Core
+  Qt::Widgets
 )
 
 install(FILES
@@ -384,13 +383,13 @@ target_include_directories(camp_map PUBLIC
 
 target_link_libraries(camp_map
     PUBLIC
-        Qt5::Core
-        Qt5::Gui
-        Qt5::Widgets
-        Qt5::Concurrent
-        Qt5::Network
-        Qt5::Xml
-        Qt5::Positioning
+        Qt::Core
+        Qt::Gui
+        Qt::Widgets
+        Qt::Concurrent
+        Qt::Network
+        Qt::Xml
+        Qt::Positioning
         # [camp#142] marine_colormap was PRIVATE under camp#141 because the colormap
         # was only a std::string name with no marine_colormap type in any camp_map
         # header. The per-layer range override (camp#142) adds a
@@ -525,8 +524,8 @@ if(BUILD_TESTING)
     ${visualization_msgs_TARGETS}
   )
   target_link_libraries(test_topic_bridge
-    Qt5::Core
-    Qt5::Test
+    Qt::Core
+    Qt::Test
   )
 
   # camp_ros::NodeThread: its TransformListener subscribes to /tf from camp's
@@ -549,7 +548,7 @@ if(BUILD_TESTING)
     tf2_ros::tf2_ros
   )
   target_link_libraries(test_node_thread
-    Qt5::Core
+    Qt::Core
   )
 
 
@@ -638,7 +637,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_color_map
     marine_colormap::marine_colormap
-    Qt5::Core
+    Qt::Core
   )
 
   # Shoreline anchor holder (camp#181 / ADR-0015): the source-agnostic seam that
@@ -650,7 +649,7 @@ if(BUILD_TESTING)
     src/camp_map/raster/shoreline_anchor.cpp
   )
   target_link_libraries(test_shoreline_anchor
-    Qt5::Core
+    Qt::Core
   )
 
   # Collision-monitor polygon converter unit tests
@@ -669,8 +668,8 @@ if(BUILD_TESTING)
     marine_autonomy::marine_autonomy
   )
   target_link_libraries(test_collision_monitor_converter
-    Qt5::Core
-    Qt5::Positioning
+    Qt::Core
+    Qt::Positioning
   )
 
   # RunningTasksModel::hasTaskPoses guard (camp#129 P2)
@@ -688,8 +687,8 @@ if(BUILD_TESTING)
     marine_nav_tasks::marine_nav_tasks
   )
   target_link_libraries(test_running_tasks_model
-    Qt5::Core
-    Qt5::Widgets
+    Qt::Core
+    Qt::Widgets
   )
 
   # Planned-path clearing (received_global_plan is only ever replaced by its
@@ -714,8 +713,8 @@ if(BUILD_TESTING)
     ${marine_nav_interfaces_TARGETS}
   )
   target_link_libraries(test_path_clear_monitor
-    Qt5::Core
-    Qt5::Test
+    Qt::Core
+    Qt::Test
   )
 
   # Platform icon painting: the hull is filled with the boat colour at half
@@ -729,8 +728,8 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
   target_link_libraries(test_platform_icon
-    Qt5::Core
-    Qt5::Gui
+    Qt::Core
+    Qt::Gui
   )
 
   # Clearing a platform's drawn track (clear_tracks service, Settings > Clear
@@ -743,8 +742,8 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
   target_link_libraries(test_track_clear
-    Qt5::Core
-    Qt5::Positioning
+    Qt::Core
+    Qt::Positioning
   )
 
   # AIS unknown speed/course must not render as a number (uninitialised cog,
@@ -770,9 +769,9 @@ if(BUILD_TESTING)
     ${geometry_msgs_TARGETS}
   )
   target_link_libraries(test_ais_contact_state
-    Qt5::Core
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -801,8 +800,8 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
   target_link_libraries(test_depth_raster
-    Qt5::Core
-    Qt5::Positioning
+    Qt::Core
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -826,8 +825,8 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
   target_link_libraries(test_vector_dataset_cleanup
-    Qt5::Core
-    Qt5::Positioning
+    Qt::Core
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -844,8 +843,8 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
   target_link_libraries(test_vector_parse_attributes
-    Qt5::Core
-    Qt5::Positioning
+    Qt::Core
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -877,9 +876,9 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_vector_layer_styling
     marine_colormap::marine_colormap
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Positioning
   )
 
   # [camp#22 / camp#213] VectorLayer teardown: the parse runs on a QtConcurrent
@@ -895,11 +894,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_vector_layer_teardown
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Concurrent
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Concurrent
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -918,10 +917,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_vector_feature_item
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
   )
 
   # [camp#22 / ADR-0003 §4 / camp#90] Vector-layer list persistence: add de-dups,
@@ -937,11 +936,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_vector_layer_persistence
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
-    Qt5::Test
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
+    Qt::Test
     ${GDAL_LIBRARY}
   )
 
@@ -967,8 +966,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_map_model
     camp_map
-    Qt5::Widgets
-    Qt5::Test
+    Qt::Widgets
+    Qt::Test
   )
 
   # [camp#117] Background tile-layer persistence: first-run OSM seed (sentinel-
@@ -988,9 +987,9 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_cached_file_loader_validation
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
   )
 
   ament_add_gtest(test_wms_url_generation
@@ -1001,9 +1000,9 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_wms_url_generation
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
   )
 
   # [camp#242] Resize anchor: the map centre must survive a resize (window-manager
@@ -1018,7 +1017,7 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
   target_link_libraries(test_view_resize_anchor
-    Qt5::Widgets
+    Qt::Widgets
   )
   add_test(NAME check_project_view_resize_anchor
     COMMAND ${CMAKE_COMMAND}
@@ -1037,7 +1036,7 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
   target_link_libraries(test_left_panel
-    Qt5::Widgets
+    Qt::Widgets
   )
   add_test(NAME check_hide_left_panel
     COMMAND ${CMAKE_COMMAND}
@@ -1052,8 +1051,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_background_persistence
     camp_map
-    Qt5::Widgets
-    Qt5::Test
+    Qt::Widgets
+    Qt::Test
   )
 
   # MapTiles auto-refresh timer + bounded-memory eviction (#99 Phase 2). The
@@ -1068,8 +1067,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_map_tiles_refresh
     camp_map
-    Qt5::Widgets
-    Qt5::Test
+    Qt::Widgets
+    Qt::Test
   )
 
   # MapTiles bounded-memory LRU eviction (#98). The within-cycle regression gate:
@@ -1085,8 +1084,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_map_tiles_eviction
     camp_map
-    Qt5::Widgets
-    Qt5::Test
+    Qt::Widgets
+    Qt::Test
   )
 
   # GGGS GPU-warp tile layer (camp#90 / I4): GggsTile extent-from-geotransform +
@@ -1100,9 +1099,9 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_tile
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1117,10 +1116,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_render
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1146,10 +1145,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_raster_gl_renderer
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1164,10 +1163,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_band_select
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1182,11 +1181,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_raster_layer_gdal_cleanup
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Concurrent
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Concurrent
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1200,10 +1199,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_visibility
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1218,7 +1217,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_catalog_source
     camp_map
-    Qt5::Core
+    Qt::Core
   )
 
   # [camp#104] GggsStoreSource::instantiate() adds exactly one flat top-level
@@ -1231,11 +1230,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_flat_layer_spawn
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
-    Qt5::Test
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
+    Qt::Test
     ${GDAL_LIBRARY}
   )
 
@@ -1250,10 +1249,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_persistence
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1268,10 +1267,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_layer_name
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1288,10 +1287,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_catalog_browser_seeds
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1306,10 +1305,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_rescan
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1324,10 +1323,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_elevation
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1344,10 +1343,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_gggs_eviction
     camp_map
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1380,7 +1379,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_cache
     camp_map_ros
-    Qt5::Core
+    Qt::Core
     ${GDAL_LIBRARY}
   )
 
@@ -1411,11 +1410,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_grid_layer_visibility
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
-    Qt5::Test
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
+    Qt::Test
     ${GDAL_LIBRARY}
   )
 
@@ -1445,11 +1444,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_layer_draw_class
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
-    Qt5::Test
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
+    Qt::Test
     ${GDAL_LIBRARY}
   )
 
@@ -1474,8 +1473,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_grid_map_range
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
+    Qt::Core
+    Qt::Gui
   )
 
   # [camp 2b2e44d] The bathymetry composite of a ROS GridMap layer: quality mapping,
@@ -1501,8 +1500,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_bathymetry_render
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
+    Qt::Core
+    Qt::Gui
   )
 
   # [camp#142] Per-layer colormap range override persist/restore round-trip across
@@ -1530,10 +1529,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_range_persist
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1556,10 +1555,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_eviction
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1584,10 +1583,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_overview_prune
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1613,10 +1612,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_placeholder_draw
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1639,10 +1638,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_reload
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1673,10 +1672,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_cache_manager_respawn
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1699,10 +1698,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_catalog_resume
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1725,10 +1724,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_catalog_qos
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 
@@ -1751,10 +1750,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_sonar_live_tile_validation
     camp_map_ros
-    Qt5::Core
-    Qt5::Gui
-    Qt5::Widgets
-    Qt5::Positioning
+    Qt::Core
+    Qt::Gui
+    Qt::Widgets
+    Qt::Positioning
     ${GDAL_LIBRARY}
   )
 endif()
