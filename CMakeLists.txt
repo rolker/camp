@@ -331,6 +331,17 @@ install(TARGETS rqt_helm_manager
 pluginlib_export_plugin_description_file(rqt_gui "plugins.xml")
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+# The packages whose targets rqt_helm_manager's exported interface names, so a
+# find_package(camp) consumer defines them. Qt by its per-module package, as
+# marine_colormap_widgets exports Qt<N>Widgets.
+ament_export_dependencies(
+  Qt${CAMP_QT_MAJOR}Core
+  Qt${CAMP_QT_MAJOR}Widgets
+  rqt_gui_cpp
+  rclcpp
+  tf2_ros
+  marine_interfaces
+)
 
 
 # ============================================================================
