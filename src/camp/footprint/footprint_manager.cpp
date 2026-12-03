@@ -3,6 +3,7 @@
 #include <QTimer>
 
 #include "footprint/footprint.h"
+#include "ros/graph_thread.h"  // camp::ros::isHiddenName (camp_map)
 
 FootprintManager::FootprintManager(QObject* parent):
   camp_ros::ROSObject(parent)
@@ -21,6 +22,10 @@ void FootprintManager::scanForSources()
   for(const auto& topic: topics)
   {
     const auto& name = topic.first;
+    // Hidden names (a part starting with `_`, such as Rolling's `<topic>/_buf_cpu`
+    // companions) are skipped, as in camp_map's graph discovery.
+    if(camp::ros::isHiddenName(name))
+      continue;
     // PolygonStamped is a generic type, so we match by name. Nav2 publishes
     // `published_footprint` from BOTH local_costmap and global_costmap (same
     // boat outline) — match only the local one so we don't draw two overlapping

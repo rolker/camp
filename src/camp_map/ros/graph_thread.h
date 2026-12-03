@@ -1,6 +1,8 @@
 #ifndef CAMP_ROS_GRAPH_H
 #define CAMP_ROS_GRAPH_H
 
+#include <string>
+
 #include <QThread>
 #include "ros_common.h"
 #include "rclcpp/node.hpp"
@@ -11,6 +13,14 @@ namespace ros
 {
 
 class Node;
+
+/// True if a topic or service name is hidden: any of its `/`-separated parts
+/// starts with `_` (as rclpy's topic_or_service_is_hidden and rviz_common's
+/// isTopicOrServiceHidden). Discovery skips hidden names. Rolling's
+/// buffer-aware middleware adds a hidden `<topic>/_buf_cpu` companion for each
+/// publisher and subscription; a layer spawned for it would subscribe and
+/// create the next `_buf_cpu` level, without end.
+bool isHiddenName(const std::string& name);
 
 /// Manages the ROS graph information such as nodes, topics and services.
 class GraphThread: public QThread
