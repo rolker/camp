@@ -544,3 +544,25 @@ Both C++20 configurations now pass these 7 files: `crash_log_path`, `rqt_helm_ma
 2. **camp: `ament_export_targets(export_camp HAS_LIBRARY_TARGET)` has no `ament_export_dependencies`.** The exported `rqt_helm_manager` target names `rclcpp::rclcpp`, `tf2_ros::tf2_ros`, `rqt_gui_cpp::rqt_gui_cpp` and `marine_interfaces` targets. A downstream `find_package(camp)` would not find those packages for itself. This was already true before this branch (the macro linked the same targets). No package uses camp's export today, so the gap has no effect yet.
 
 Nothing else differed from the plan, apart from the Checkpoint's four corrections, which are in.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 12:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-248 at `1d21e36`
+**Base**: origin/rolling
+**Depth**: Standard (reason: CMakeLists.txt build-system change across 21 files, +662 -331 including records)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (cppcheck on the changed C++ files; no finding on a changed line), governance, plan drift (matches the plan; the one extra file, `test/test_crash_handler.cpp`, is the recorded correction 1), Claude adversarial (no must-fix: it compiled the changed translation units and an instantiation of both `if constexpr` sites against /opt/ros/rolling, and checked the Rolling signatures), cross-model gemini and codex (both completed).
+
+Rejected cross-model findings: gemini's C++17 `requires` concern (C++20 is the floor since part A, `CMakeLists.txt:5`); gemini's claim that Jazzy's rqt_gui_cpp has no `rqt_gui_cpp::rqt_gui_cpp` target (the rqt `jazzy` branch does `ament_export_targets(export_rqt_gui_cpp)`); `package.xml` entries for `visualization_msgs` (part C's list); null-node checks, PUBLIC vs PRIVATE grid_map include dirs and header coupling (no effect).
+
+Not compiled: `./build.sh` stops at `find_package(marine_ais_msgs)` because the hosted Rolling core install does not have that package (the core layer's 2026-11-24 build was interrupted). That is a gap in this instance, not a defect of the branch. The branch was not compiled here as a package. The adversarial pass ran per-file `g++ -fsyntax-only` checks against the Rolling headers only.
+
+### Findings
+- [ ] (suggestion) Enforce the new Jazzy floor at configure time with `find_package(tf2_ros 0.36.13 REQUIRED)` (tf2_ros ships a ConfigVersion file), instead of leaving it to a missing-header error. Source: codex — `CMakeLists.txt:36`
+- [ ] (suggestion) The new listener test exercises the helper through the fixture, not `NodeThread`. A future `node_.get()` regression in either `node_thread.cpp` would compile on Rolling and still pass this test. Source: codex — `test/test_topic_bridge.cpp:573`
