@@ -29,8 +29,10 @@ find_package(qt_gui_cpp REQUIRED)
 find_package(rosgraph_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(rqt_gui_cpp REQUIRED)
+find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
 
 
 set(CMAKE_AUTOMOC ON)
@@ -203,24 +205,25 @@ target_include_directories(CCOMAutonomousMissionPlanner
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
 )
 
-ament_target_dependencies(CCOMAutonomousMissionPlanner
-    geometry_msgs
-    grid_map_ros
-    message_filters
-    marine_ais_msgs
-    nav_msgs
-    nav2_msgs
-    marine_autonomy
-    marine_interfaces
-    marine_nav_interfaces
-    marine_nav_tasks
+target_include_directories(CCOMAutonomousMissionPlanner PUBLIC ${grid_map_ros_INCLUDE_DIRS})
+target_link_libraries(CCOMAutonomousMissionPlanner
+    ${geometry_msgs_TARGETS}
+    ${grid_map_ros_LIBRARIES}
+    message_filters::message_filters
+    ${marine_ais_msgs_TARGETS}
+    ${nav_msgs_TARGETS}
+    ${nav2_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    ${marine_interfaces_TARGETS}
+    ${marine_nav_interfaces_TARGETS}
+    marine_nav_tasks::marine_nav_tasks
 
-    rclcpp
-    std_srvs
-    tf2
-    tf2_geometry_msgs
-    tf2_ros
-    visualization_msgs
+    rclcpp::rclcpp
+    ${std_srvs_TARGETS}
+    tf2::tf2
+    tf2_geometry_msgs::tf2_geometry_msgs
+    tf2_ros::tf2_ros
+    ${visualization_msgs_TARGETS}
 )
 
 target_link_libraries(CCOMAutonomousMissionPlanner
@@ -266,11 +269,11 @@ target_include_directories(rqt_helm_manager
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp/helm_manager
 )
 
-ament_target_dependencies(rqt_helm_manager
-  marine_interfaces
-  rqt_gui_cpp
-  rclcpp
-  tf2_ros
+target_link_libraries(rqt_helm_manager
+  ${marine_interfaces_TARGETS}
+  rqt_gui_cpp::rqt_gui_cpp
+  rclcpp::rclcpp
+  tf2_ros::tf2_ros
 )
 
 target_link_libraries(rqt_helm_manager
@@ -432,27 +435,28 @@ set(CAMP_MAP_ROS_SOURCES
 
 add_library(camp_map_ros SHARED ${CAMP_MAP_ROS_SOURCES})
 
-# Plain signature (no PUBLIC keyword): ament_target_dependencies below uses the
-# plain target_link_libraries form, and CMake forbids mixing the two on one
-# target. The plain form still links camp_map transitively, so camp_map's
-# PUBLIC Qt + include-dir usage requirements propagate downstream.
+# Plain signature (no PUBLIC keyword): the ROS dependencies below are linked
+# with the plain target_link_libraries form too, and CMake forbids mixing the
+# two on one target. The plain form still links camp_map transitively, so
+# camp_map's PUBLIC Qt + include-dir usage requirements propagate downstream.
 # [camp#121] GDAL is linked directly here (not just transitively via camp_map,
 # which links it PRIVATE): the live tile cache's write-through / warm-load
 # (sonar_live_tile.cpp) calls GDAL itself.
 target_link_libraries(camp_map_ros camp_map ${GDAL_LIBRARY})
 
-ament_target_dependencies(camp_map_ros
-    geometry_msgs
-    grid_map_ros
-    marine_ais_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2
-    tf2_ros
-    tf2_geometry_msgs
+target_include_directories(camp_map_ros PUBLIC ${grid_map_ros_INCLUDE_DIRS})
+target_link_libraries(camp_map_ros
+    ${geometry_msgs_TARGETS}
+    ${grid_map_ros_LIBRARIES}
+    ${marine_ais_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2::tf2
+    tf2_ros::tf2_ros
+    tf2_geometry_msgs::tf2_geometry_msgs
 )
 
 install(TARGETS camp_map_ros
@@ -476,7 +480,6 @@ install (DIRECTORY workspace
 # threading/TF contract these tests pin down.
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
-  find_package(visualization_msgs REQUIRED)
   find_package(std_msgs REQUIRED)
 
   # TopicBridge / TfDispatcher / RosContext
@@ -487,14 +490,14 @@ if(BUILD_TESTING)
   target_include_directories(test_topic_bridge PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
-  ament_target_dependencies(test_topic_bridge
-    rclcpp
-    tf2_ros
-    tf2_geometry_msgs
-    message_filters
-    std_msgs
-    geometry_msgs
-    visualization_msgs
+  target_link_libraries(test_topic_bridge
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
+    tf2_geometry_msgs::tf2_geometry_msgs
+    message_filters::message_filters
+    ${std_msgs_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${visualization_msgs_TARGETS}
   )
   target_link_libraries(test_topic_bridge
     Qt5::Core
@@ -524,8 +527,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_crash_handler camp_crash)
   set_target_properties(test_crash_handler PROPERTIES ENABLE_EXPORTS ON)
-  ament_target_dependencies(test_crash_handler
-    rclcpp
+  target_link_libraries(test_crash_handler
+    rclcpp::rclcpp
   )
 
   # [#217] The actual ENABLE_EXPORTS regression guard: assert that the SHIPPED
@@ -609,13 +612,13 @@ if(BUILD_TESTING)
   target_include_directories(test_collision_monitor_converter PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
-  ament_target_dependencies(test_collision_monitor_converter
-    rclcpp
-    tf2
-    tf2_ros
-    tf2_geometry_msgs
-    geometry_msgs
-    marine_autonomy
+  target_link_libraries(test_collision_monitor_converter
+    rclcpp::rclcpp
+    tf2::tf2
+    tf2_ros::tf2_ros
+    tf2_geometry_msgs::tf2_geometry_msgs
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
   )
   target_link_libraries(test_collision_monitor_converter
     Qt5::Core
@@ -630,11 +633,11 @@ if(BUILD_TESTING)
   target_include_directories(test_running_tasks_model PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
-  ament_target_dependencies(test_running_tasks_model
-    rclcpp
-    geometry_msgs
-    marine_nav_interfaces
-    marine_nav_tasks
+  target_link_libraries(test_running_tasks_model
+    rclcpp::rclcpp
+    ${geometry_msgs_TARGETS}
+    ${marine_nav_interfaces_TARGETS}
+    marine_nav_tasks::marine_nav_tasks
   )
   target_link_libraries(test_running_tasks_model
     Qt5::Core
@@ -659,8 +662,8 @@ if(BUILD_TESTING)
   target_include_directories(test_path_clear_monitor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
   )
-  ament_target_dependencies(test_path_clear_monitor
-    marine_nav_interfaces
+  target_link_libraries(test_path_clear_monitor
+    ${marine_nav_interfaces_TARGETS}
   )
   target_link_libraries(test_path_clear_monitor
     Qt5::Core
@@ -711,12 +714,12 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_ais_contact_state
-    rclcpp
-    marine_ais_msgs
-    tf2
-    tf2_geometry_msgs
-    geometry_msgs
+  target_link_libraries(test_ais_contact_state
+    rclcpp::rclcpp
+    ${marine_ais_msgs_TARGETS}
+    tf2::tf2
+    tf2_geometry_msgs::tf2_geometry_msgs
+    ${geometry_msgs_TARGETS}
   )
   target_link_libraries(test_ais_contact_state
     Qt5::Core
@@ -733,11 +736,11 @@ if(BUILD_TESTING)
   target_include_directories(test_transform_cache PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_transform_cache
-    rclcpp
-    tf2
-    tf2_ros
-    geometry_msgs
+  target_link_libraries(test_transform_cache
+    rclcpp::rclcpp
+    tf2::tf2
+    tf2_ros::tf2_ros
+    ${geometry_msgs_TARGETS}
   )
 
   # DepthRaster safe-degradation (#59 PR6 — depth extracted from BackgroundRaster)
@@ -1321,11 +1324,11 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_cache PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_cache
-    marine_autonomy
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
+  target_link_libraries(test_sonar_live_cache
+    marine_autonomy::marine_autonomy
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
   )
   target_link_libraries(test_sonar_live_cache
     camp_map_ros
@@ -1346,16 +1349,17 @@ if(BUILD_TESTING)
   target_include_directories(test_grid_layer_visibility PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_grid_layer_visibility
-    geometry_msgs
-    grid_map_ros
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    nav_msgs
-    rclcpp
-    tf2_ros
+  target_include_directories(test_grid_layer_visibility PUBLIC ${grid_map_ros_INCLUDE_DIRS})
+  target_link_libraries(test_grid_layer_visibility
+    ${geometry_msgs_TARGETS}
+    ${grid_map_ros_LIBRARIES}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    ${nav_msgs_TARGETS}
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_grid_layer_visibility
     camp_map_ros
@@ -1378,17 +1382,18 @@ if(BUILD_TESTING)
   target_include_directories(test_layer_draw_class PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_layer_draw_class
-    geometry_msgs
-    grid_map_ros
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    nav_msgs
-    rclcpp
-    tf2_ros
-    visualization_msgs
+  target_include_directories(test_layer_draw_class PUBLIC ${grid_map_ros_INCLUDE_DIRS})
+  target_link_libraries(test_layer_draw_class
+    ${geometry_msgs_TARGETS}
+    ${grid_map_ros_LIBRARIES}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    ${nav_msgs_TARGETS}
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
+    ${visualization_msgs_TARGETS}
   )
   target_link_libraries(test_layer_draw_class
     camp_map_ros
@@ -1408,15 +1413,16 @@ if(BUILD_TESTING)
   target_include_directories(test_grid_map_range PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_grid_map_range
-    geometry_msgs
-    grid_map_ros
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_include_directories(test_grid_map_range PUBLIC ${grid_map_ros_INCLUDE_DIRS})
+  target_link_libraries(test_grid_map_range
+    ${geometry_msgs_TARGETS}
+    ${grid_map_ros_LIBRARIES}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_grid_map_range
     camp_map_ros
@@ -1434,15 +1440,16 @@ if(BUILD_TESTING)
   target_include_directories(test_bathymetry_render PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_bathymetry_render
-    geometry_msgs
-    grid_map_ros
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_include_directories(test_bathymetry_render PUBLIC ${grid_map_ros_INCLUDE_DIRS})
+  target_link_libraries(test_bathymetry_render
+    ${geometry_msgs_TARGETS}
+    ${grid_map_ros_LIBRARIES}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_bathymetry_render
     camp_map_ros
@@ -1464,14 +1471,14 @@ if(BUILD_TESTING)
   target_include_directories(test_range_persist PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_range_persist
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_range_persist
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_range_persist
     camp_map_ros
@@ -1490,14 +1497,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_eviction PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_eviction
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_eviction
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_eviction
     camp_map_ros
@@ -1518,14 +1525,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_overview_prune PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_overview_prune
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_overview_prune
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_overview_prune
     camp_map_ros
@@ -1547,14 +1554,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_placeholder_draw PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_placeholder_draw
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_placeholder_draw
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_placeholder_draw
     camp_map_ros
@@ -1573,14 +1580,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_reload PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_reload
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_reload
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_reload
     camp_map_ros
@@ -1607,14 +1614,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_cache_manager_respawn PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_cache_manager_respawn
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_cache_manager_respawn
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_cache_manager_respawn
     camp_map_ros
@@ -1633,14 +1640,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_catalog_resume PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_catalog_resume
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_catalog_resume
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_catalog_resume
     camp_map_ros
@@ -1659,14 +1666,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_catalog_qos PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_catalog_qos
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_catalog_qos
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_catalog_qos
     camp_map_ros
@@ -1685,14 +1692,14 @@ if(BUILD_TESTING)
   target_include_directories(test_sonar_live_tile_validation PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
-  ament_target_dependencies(test_sonar_live_tile_validation
-    geometry_msgs
-    marine_autonomy
-    marine_colormap
-    marine_interfaces
-    marine_tiled_raster_store
-    rclcpp
-    tf2_ros
+  target_link_libraries(test_sonar_live_tile_validation
+    ${geometry_msgs_TARGETS}
+    marine_autonomy::marine_autonomy
+    marine_colormap::marine_colormap
+    ${marine_interfaces_TARGETS}
+    marine_tiled_raster_store::marine_tiled_raster_store
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
   )
   target_link_libraries(test_sonar_live_tile_validation
     camp_map_ros
