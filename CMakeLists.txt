@@ -507,6 +507,29 @@ if(BUILD_TESTING)
     Qt5::Test
   )
 
+  # camp_ros::NodeThread: its TransformListener subscribes to /tf from camp's
+  # own node (rolker/unh_marine_autonomy#415 cause 14). Its own executable
+  # because the test has to rclcpp::shutdown() to stop the thread's executor.
+  # src/camp comes first so "ros/node_thread.h" is camp's, not camp_map's;
+  # src/camp_map supplies ros/tf2_ros_compat.h.
+  ament_add_gtest(test_node_thread
+    test/test_node_thread.cpp
+    src/camp/ros/node_thread.cpp
+    src/camp/ros/ros_context.cpp
+  )
+  target_include_directories(test_node_thread PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  target_link_libraries(test_node_thread
+    camp_crash
+    rclcpp::rclcpp
+    tf2_ros::tf2_ros
+  )
+  target_link_libraries(test_node_thread
+    Qt5::Core
+  )
+
 
   # Crash diagnostics (#217): death tests that raise real fatal signals and an
   # uncaught exception in forked children, asserting both the preserved exit
