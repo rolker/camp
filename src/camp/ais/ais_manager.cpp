@@ -1,6 +1,7 @@
 #include "ais_manager.h"
 #include <QTimer>
 #include "ros/ros_context.h"
+#include "ros/graph_thread.h"  // camp::ros::isHiddenName (camp_map)
 
 AISManager::AISManager(QObject* parent):
   camp_ros::ROSObject(parent)
@@ -23,6 +24,10 @@ void AISManager::scanForSources()
     for(auto topic: topics)
     {
       auto name = topic.first;
+      // Hidden names (a part starting with `_`, such as Rolling's `<topic>/_buf_cpu`
+      // companions) are skipped, as in camp_map's graph discovery.
+      if(camp::ros::isHiddenName(name))
+        continue;
       if(m_sources.find(name) == m_sources.end())
       {
         for(auto topic_type: topic.second)

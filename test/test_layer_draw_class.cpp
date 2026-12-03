@@ -383,6 +383,55 @@ TEST(LayerDrawClass, DiscoveredGridStaysUnderAnEarlierMarkerArray)
   EXPECT_EQ(displayOrder(h.map).count("/demo/mbes/grid"), 1);
 }
 
+// Hidden names (any `/`-separated part starting with `_`) are skipped by
+// discovery. On Rolling the buffer-aware middleware adds a hidden
+// `<topic>/_buf_cpu` companion for each publisher and subscription; before the
+// fix each one got a layer, whose subscription made the next level, and the
+// names tree grew until the main thread never returned (one CPU, rolker/camp#262).
+TEST(LayerDrawClass, HiddenNamesAreRecognised)
+{
+  using camp::ros::isHiddenName;
+  EXPECT_TRUE(isHiddenName("/demo/depth_contour/_buf_cpu"));
+  EXPECT_TRUE(isHiddenName("/_hidden"));
+  EXPECT_TRUE(isHiddenName("_hidden/topic"));
+  EXPECT_TRUE(isHiddenName("/a/_b/c"));
+  EXPECT_FALSE(isHiddenName("/demo/depth_contour"));
+  EXPECT_FALSE(isHiddenName("/demo/mbes_grid"));
+  EXPECT_FALSE(isHiddenName("/a//b"));
+  EXPECT_FALSE(isHiddenName("/"));
+  EXPECT_FALSE(isHiddenName(""));
+}
+
+TEST(LayerDrawClass, NoLayerForAHiddenName)
+{
+  QSettings().clear();
+  Harness h;
+  const auto has_layer = [&h](const QString& name)
+  {
+    for(int i = 0; i < 200; ++i)
+    {
+      if(displayOrder(h.map).contains(name))
+        return true;
+      std::this_thread::sleep_for(std::chrono::milliseconds(25));
+      drain();
+    }
+    return false;
+  };
+  // Published first, so it is in the graph before the visible topic is found.
+  auto hidden = h.node->create_publisher<visualization_msgs::msg::MarkerArray>("/demo/hidden_test/_buf_cpu", 1);
+  auto visible = h.node->create_publisher<visualization_msgs::msg::MarkerArray>("/demo/hidden_test", 1);
+  ASSERT_TRUE(has_layer("/demo/hidden_test")) << "MarkerArray topic not discovered";
+  // A few more graph rounds, for a hidden layer (or a companion's) to show up.
+  for(int i = 0; i < 20; ++i)
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    drain();
+  }
+  for(const auto& name: displayOrder(h.map))
+    EXPECT_FALSE(camp::ros::isHiddenName(name.toStdString())) << "layer for hidden name " << name.toStdString();
+  EXPECT_EQ(displayOrder(h.map).count("/demo/hidden_test"), 1);
+}
+
 int main(int argc, char** argv)
 {
   qputenv("QT_QPA_PLATFORM", "offscreen");
