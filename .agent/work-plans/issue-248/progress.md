@@ -1047,3 +1047,23 @@ Dropped or already settled: setAutoCompletion guard (settled). Codex adds that t
 **Decision**: publish
 
 The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versioned-link fix) of CCOMAutonomousMissionPlanner on Rolling over X forwarding and zoomed and panned the map: "Camp worked. All I did was zoom and pan the map for now, but it's a good first smoke test."
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 13:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #258 at `909ca38`
+**Sources**: 1 (Local Review (Pre-Push) @ `c8c02d2`, covers `909ca38` via bookkeeping; no GitHub reviews or conversation comments; no CI registered on `rolling`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8c02d2`, covers `909ca38` via bookkeeping) Docs say "Qt 5 on Jazzy, Qt 6 on Rolling", but the major comes from `qt_gui_cpp` and is Qt 6 on Lyrical and later too; reword to "Qt 6 on Rolling and later" (or "the major `qt_gui_cpp` uses") — `README.md:26`, `AGENTS.md:46`, `.agents/README.md:4`
+- [ ] (suggestion, Local Review (Pre-Push) @ `c8c02d2`, covers `909ca38` via bookkeeping) Plan Approach rows 3-4 still describe linking `Qt::OpenGL`/`Qt::SvgWidgets` and a namespace-scope `retrieveData` alias, superseded by 59b7bd1 and 590c25d (member alias); update the rows so the plan the Jazzy backport reads matches what shipped — `.agent/work-plans/issue-248/plan.md`
+
+### Notes
+- Already in the PR body's "Open for the owner", not action items here: no Qt 6 version floor (host decision, owner may veto); the intent of `setAutoCompletion` (only guarded here); the pre-existing survey-pattern alignment combo box defect (never set from the pattern; not from this PR).
+
+### False positives
