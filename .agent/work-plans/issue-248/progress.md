@@ -880,3 +880,13 @@ The Qt half of the plan is right: the selection rule matches marine_colormap and
 - [ ] Commit 6: add `sensor_msgs`, `geographic_msgs` (and the others in finding 2), or record them as left to #256.
 - [ ] Decide `rosgraph_msgs`: drop the unused `find_package`, or keep and say why.
 - [ ] Point the deprecation-warning follow-up at #256; name `test_map_model` in verification step 4.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: plan review needs-work, 1 must-fix, all within part C's package.xml and CMake scope)
+**After**: plan
+**Decision**: revise
+
+Take in the Plan Review's must-fix (std_msgs is a <depend>, used by the main code) and its suggestions: declare sensor_msgs and geographic_msgs in commit 6 (the others the review lists — builtin_interfaces, grid_map_msgs/grid_map_core, Boost.Geometry — also in commit 6 if each is a one-line declaration of something the code includes directly, else listed for #256); drop the unused rosgraph_msgs find_package instead of declaring it; point open question 3 at camp#256 (it already tracks the Qt 6 deprecations); name test/test_map_model.cpp:182-189 as the mime round-trip test and check it reaches retrieveData; the commit 4 alias lives in the header.
