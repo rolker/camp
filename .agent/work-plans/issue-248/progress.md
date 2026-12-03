@@ -657,3 +657,13 @@ Both findings of the earlier Integrated Review (`find_package(tf2_ros 0.36.13 RE
 - [ ] (suggestion, Local Review @ `6fadeae` via bookkeeping, codex) `transformListenerSubscribesFromCampsNode` matches a `/tf` subscriber by name and namespace (`/camp`), and `NodeThread` names its node `camp` (`src/camp/ros/node_thread.cpp:27`). A running CAMP in the same ROS domain, which is the usual case on a developer machine, has a `/camp` node with a `/tf` subscription, so a hidden-node regression in `NodeThread` would still pass. Fix: in the test's `main`, give the node a unique name with a global remap before `rclcpp::init`, for example append `--ros-args -r __node:=camp_node_thread_test_<pid>` to argv (as `test_topic_bridge`'s fixture already uses a unique node name), and check that `get_name()` returned the remapped name so the test cannot silently fall back to `camp`; or register it with `ament_add_ros_isolated_gtest` (ament_cmake_ros) for a private domain. — `test/test_node_thread.cpp:73`, `CMakeLists.txt:515`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two valid suggestions, each a few lines; merging past open findings is the owner's alone)
+**After**: findings
+**Decision**: address
+
+Fix both open suggestions of the newest Integrated Review: (1) package.xml: add `<depend version_gte="0.36.13">tf2_ros</depend>` and `<depend>visualization_msgs</depend>` now (the smallest entries that match what this PR's CMakeLists.txt requires; the format-3 conversion and the other missing entries stay in part C), in its own code-only commit; (2) test_node_thread: make it unable to pass on another process's /camp node, e.g. a unique node name by remap before rclcpp::init with an assert on get_name(), or ament_add_ros_isolated_gtest if available on both Rolling and Jazzy.
