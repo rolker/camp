@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
-<package format="2">
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
   <name>camp</name>
   <version>1.0.0</version>
   <description>The CCOM Autonomous Mission Planner package</description>
@@ -9,6 +10,9 @@
   <license>BSD</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>qt_gui_cpp</depend>
 
   <!-- Qt 5 and Qt 6 keys, unconditionally, as marine_colormap_widgets does
        (its ADR-0003): the build uses one major, and rosdep cannot know which.
@@ -20,7 +24,16 @@
   <depend>qt6-svg-dev</depend>
   <depend>qt6-positioning-dev</depend>
   <build_depend>libgdal-dev</build_depend>
+  <!-- Header-only Boost.Geometry (surveyarea.h, surveypattern.cpp,
+       searchpattern.cpp): no runtime library. -->
+  <build_depend>libboost-dev</build_depend>
+  <depend>builtin_interfaces</depend>
+  <depend>geographic_msgs</depend>
   <depend>geometry_msgs</depend>
+  <!-- grid_map has no Rolling release: on Rolling these come from the
+       underlay source checkout, not from rosdep. -->
+  <depend>grid_map_core</depend>
+  <depend>grid_map_msgs</depend>
   <depend>grid_map_ros</depend>
   <depend>marine_ais_msgs</depend>
   <depend>marine_sensor_msgs</depend>
@@ -28,6 +41,8 @@
   <depend>message_filters</depend>
   <depend>nav_msgs</depend>
   <depend>nav2_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
   <depend>pluginlib</depend>
   <depend>marine_autonomy</depend>
   <depend>marine_colormap</depend>
@@ -47,6 +62,8 @@
   <depend>rqt_gui_cpp</depend>
   <depend>rqt_gui</depend>
   <depend>yaml-cpp</depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

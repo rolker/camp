@@ -33,9 +33,9 @@ int main(int argc, char *argv[])
     // crash-log path comes from the ROS logging directory, and before
     // QApplication so a fault during UI construction is still reported.
     // Neither claims these signals — rclcpp::init() takes only SIGINT/SIGTERM,
-    // and Qt5 installs no fatal handlers — so there is nothing to conflict
-    // with. An unresolvable log directory is not fatal: handlers still install
-    // and write to stderr.
+    // and Qt (5 or 6) installs no fatal handlers — so there is nothing to
+    // conflict with. An unresolvable log directory is not fatal: handlers still
+    // install and write to stderr.
     camp_crash::install_crash_handlers(camp_crash::crash_log_path());
 
     //ros::init(argc,argv, "CCOMAutonomousMissionPlanner", ros::init_options::AnonymousName);

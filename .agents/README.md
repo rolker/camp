@@ -1,7 +1,8 @@
 # Agent Guide: camp
 
-CAMP — the **C**COM **A**utonomous **M**ission **P**lanner: a Qt5 + ROS 2 (rclcpp)
-desktop GUI for planning and monitoring autonomous marine-vehicle missions.
+CAMP — the **C**COM **A**utonomous **M**ission **P**lanner: a Qt (the major qt_gui_cpp uses: 5 on
+Jazzy, 6 on Lyrical, Rolling and later) + ROS 2 (rclcpp) desktop GUI for planning and monitoring
+autonomous marine-vehicle missions.
 
 ## Workflow
 

@@ -808,3 +808,401 @@ None.
 **Decision**: merge
 
 Asked "Merge camp#257 into `rolling` now?" with: all reviews clean (codex cold read, gemini, Claude; nothing open), no CI (no `rolling` trigger until part D), the package not built as a whole on this machine (only test_node_thread built and run, plus per-file syntax checks), and that the merge is into `rolling` so issue 248 stays open. The owner answered: "Merge (Recommended)".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: post-merge plan checkpoint; the plan details part B only, so it is not a reviewed plan for part C)
+**After**: plan
+**Decision**: revise
+
+Part B merged as PR 257 (`ff3acd5`) into `rolling`; issue 248 stays open (parts C to E). Plan part C: Qt selection in CMake (follow `qt_gui_cpp` as marine_colormap does), versionless `Qt::` targets, per-major components, the `retrieveData` guard (map_item_mime_data), the `surveypatterndetails.cpp:28` Qt 5-only guard, `package.xml` format 3 and the missing entries (qt_gui_cpp, rclcpp, ...; tf2_ros and visualization_msgs were added in part B), and the "Qt5" wording in the docs. Worktree recreated from `origin/rolling` (first attempt took the stale resolved pin `jazzy` and was removed before any commit).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 12:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `201bd00`
+
+Revised for part C (parts table kept, B marked merged #257): seven commits - Qt major picked from qt_gui_cpp, versionless Qt:: targets, Qt 6 OpenGL/SvgWidgets modules, retrieveData and setAutoCompletion QT_VERSION guards, package.xml format 3 with rclcpp/rosgraph_msgs/qt_gui_cpp/test deps, Qt5 wording in docs. Verification is per-file syntax checks plus Rolling configure/generate in a scratch copy; the package cannot be built whole here. Open for the owner: intent of the setAutoCompletion call, and whether to set a Qt 6 floor.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 12:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `201bd00`
+**Branch**: `feature/issue-248`
+
+Reviewed: part C (the seven commits). Repository: rolker/camp.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Seven small commits, one fix each; code separate from records. |
+| Issue alignment | Good | Covers part C as set by the 12:40 Checkpoint. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document; `.agents/README.md` is its guide). Design section: none." Accepted (camp has no goals or design document). |
+| File targeting | Good | Sites checked: `CMakeLists.txt:28`, `:48-58`, 176 `Qt5::` (counted), `${QT_LIBRARIES}` at 239 and 282; `map_item_mime_data.h:19` / `.cpp:24`; `surveypatterndetails.cpp:28` (combo at `.ui:74`, no items); docs at `README.md:26`, `AGENTS.md:46`, `.agents/README.md:3`, `main.cpp:36`. No other Qt5 mention outside work plans. |
+| Consequences | Needs work | `package.xml` additions were checked against `find_package` only, not against what the code includes (finding 1, 2, 3). |
+| Principle alignment | Good | Minimal; prior art (marine_colormap) named and taken; tests stated as limited and Jazzy left to the Jazzy machine. |
+| ADR compliance | Good | camp ADR-0002: `camp_map` gains only `Qt::OpenGL`. marine_colormap ADR-0003 rule copied correctly. |
+| ROS conventions | Needs work | REP 149: a package used by the main code is `<depend>`, not `<test_depend>` (finding 1). |
+
+Checked and correct:
+- **Qt selection rule**: matches `marine_colormap_widgets/CMakeLists.txt:29-49` exactly (numeric `qt_gui_cpp_USE_QT_MAJOR_VERSION`, else `TARGET Qt6::Widgets`, else FATAL). Installed Rolling `qt_gui_cpp-extras.cmake` sets no major variable and runs `find_package(Qt6 REQUIRED COMPONENTS Widgets Core)`, and its export links `Qt6::Widgets`, so the `TARGET Qt6::Widgets` branch fires on Rolling.
+- **Qt 6-only modules**: `QOpenGLTexture`, `QOpenGLShaderProgram`, `QOpenGLFramebufferObject` are used only in `camp_map` sources (`raster/*`, `ros/live_coverage/sonar_live_cache_layer.*`) and the three GL tests, which link `camp_map`, so PUBLIC `Qt::OpenGL` on `camp_map` reaches them. `QGraphicsSvgItem` is used only in `roslink.cpp` and `vector/point.cpp`, both executable sources (lines 146, 163), so `Qt::SvgWidgets` on the executable is right. No `QOpenGLWidget` (which would need `OpenGLWidgets`), no `QRegExp`/`QTextCodec`/`QStringRef` (Core5Compat). `QSvgRenderer` stays in `Svg`; `QDomDocument` in `Xml`; `QGeoCoordinate` in `Positioning`; `QAbstractItemModelTester`/`QSignalSpy` in `Test`: all in the component list.
+- **Versionless `Qt::`**: only one major is ever found in camp; fine.
+- **Source guards**: Qt 6's `QMimeData::retrieveData(const QString&, QMetaType) const` differs from Qt 5's `QVariant::Type`; one alias in the header serves both the declaration and the definition. `QComboBox::setAutoCompletion` is gone in Qt 6; guarding it keeps Qt 5 unchanged.
+- **Verification feasibility**: `qt6-base-dev` 6.10.2 (ships `Qt6OpenGL`, `Qt6Xml`, `Qt6Concurrent`, `Qt6Network`, `Qt6Test`), `qt6-svg-dev` 6.10.2 (ships `Qt6SvgWidgets`), `qt6-positioning-dev` 6.10.2, and Qt 5.15.18 (`qtbase5-dev`, `libqt5svg5-dev`, `qtpositioning5-dev`) are installed; `marine_ais_msgs`, `marine_colormap` and `sound_play` are not in `/opt/ros/rolling`, as the plan says; `cmake/check_worker_alt_stacks.cmake` and the survey's `run_check.sh` exist. The plan is feasible as written.
+
+### Findings
+
+Must-fix:
+
+1. **[ROS conventions / Consequences]** — `std_msgs` is included by the main code, not only tests: `src/camp/roslink.h`, `roslink.cpp`, `helm_manager/helm_manager.{h,cpp}`, `mission_manager/mission_manager.h`, `src/camp_map/ros/live_coverage/sonar_live_tile.h`. Commit 6 should add it as `<depend>std_msgs</depend>`, not `<test_depend>`. (Its `find_package` sitting inside `BUILD_TESTING` is a CMake matter; whether to also find it outside the test block is the implementer's call, but the package.xml tag must say what the code uses.)
+
+Suggestions:
+
+2. **[Consequences]** — Other packages included directly but declared nowhere: `sensor_msgs` and `geographic_msgs` (`src/camp/nav_source.h`, `roslink.h`), `builtin_interfaces` (`sonar_live_tile.h`), `grid_map_msgs` / `grid_map_core` (`ros/grids/grid_map.h`, `bathymetry_render.h`; arguably covered by `grid_map_ros`), Boost.Geometry (`surveypattern.cpp`, `searchpattern.cpp`, `surveyarea.h`). Either add at least `sensor_msgs` and `geographic_msgs` in commit 6 (one line each, same kind of fix) or say in the plan that these are left and add them to #256's list. Do not claim "checked against what the code uses" without one of the two.
+3. **[Only what's needed]** — `rosgraph_msgs` is found (`CMakeLists.txt:29`) but nothing in `src/` or `test/` includes or links it. Adding `<depend>rosgraph_msgs</depend>` declares a dependency the code does not have; the smaller true fix is to drop the `find_package` line (or keep both and say why).
+4. **[Issue alignment / Verification]** — Open question 3 proposes a new issue for the 18 Qt 6 deprecation warnings: #256 already tracks Qt 6 deprecations, so point there; the `QList` audit and `setAutoCompletion` intent are already known proposals for the owner to file, so the plan need not re-propose them. Also: verification step 4's mime test exists as `test/test_map_model.cpp:182-189` (drag reorder through `mimeData`/`dropMimeData`); name it, and check it actually reaches `retrieveData` (it may use `mapItem()` directly). The alias in commit 4 lives in the header (class or namespace scope), not "file-local".
+
+### Summary
+
+The Qt half of the plan is right: the selection rule matches marine_colormap and installed Rolling `qt_gui_cpp`, the OpenGL and SvgWidgets placement matches the code, the two guards are the only ones needed, and the verification is feasible. The `package.xml` commit needs `std_msgs` as a `<depend>`, and should either cover or explicitly defer the other directly-included but undeclared packages.
+
+### Recommended Actions
+
+- [ ] Commit 6: `<depend>std_msgs</depend>` instead of `<test_depend>`.
+- [ ] Commit 6: add `sensor_msgs`, `geographic_msgs` (and the others in finding 2), or record them as left to #256.
+- [ ] Decide `rosgraph_msgs`: drop the unused `find_package`, or keep and say why.
+- [ ] Point the deprecation-warning follow-up at #256; name `test_map_model` in verification step 4.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:44 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: plan review needs-work, 1 must-fix, all within part C's package.xml and CMake scope)
+**After**: plan
+**Decision**: revise
+
+Take in the Plan Review's must-fix (std_msgs is a <depend>, used by the main code) and its suggestions: declare sensor_msgs and geographic_msgs in commit 6 (the others the review lists — builtin_interfaces, grid_map_msgs/grid_map_core, Boost.Geometry — also in commit 6 if each is a one-line declaration of something the code includes directly, else listed for #256); drop the unused rosgraph_msgs find_package instead of declaring it; point open question 3 at camp#256 (it already tracks the Qt 6 deprecations); name test/test_map_model.cpp:182-189 as the mime round-trip test and check it reaches retrieveData; the commit 4 alias lives in the header.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 12:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a075aa9c51124b63e, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `816bdd9`
+
+Part C plan revised for the Plan Review (needs-work) and Checkpoint a5f4791: std_msgs becomes a depend; sensor_msgs, geographic_msgs, builtin_interfaces, grid_map_msgs, grid_map_core and libboost-dev are declared in commit 6, each checked against a direct include; the unused rosgraph_msgs find_package is dropped; the deprecation follow-up points at camp#256; verification names test_map_model, noting it does not reach retrieveData (only mapItem()), so commit 4 is checked by compile; the alias lives in the header.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 12:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `816bdd9`
+**Branch**: `feature/issue-248`
+
+Reviewed: the revised part C plan, against the previous Plan Review (`e76d1d3`, needs-work) and Checkpoint `a5f4791`. Repository: rolker/camp.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: seven small commits, one fix each, records separate. |
+| Issue alignment | Good | Every item of the previous review is in: must-fix 1 (`std_msgs` is a `<depend>`), suggestion 2 (`sensor_msgs`, `geographic_msgs`, `builtin_interfaces`, `grid_map_msgs`, `grid_map_core`, `libboost-dev` declared), suggestion 3 (`rosgraph_msgs` `find_package` dropped, not declared), suggestion 4 (deprecations point at camp#256; `test_map_model.cpp:182-189` named; the alias is in the header, namespace `camp::map`). Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document; `.agents/README.md` is its guide). Design section: none." Accepted. |
+| File targeting | Good | Sites rechecked. `retrieveData` is at `map_item_mime_data.h:20` (plan says 19; trivial). Commit 6 also edits `CMakeLists.txt:29`, which the Files to Change table does not list under commit 6 (finding 1). |
+| Consequences | Good | Each new key checked against a direct include: `std_msgs` (`roslink.{h,cpp}`, `helm_manager.{h,cpp}`, `mission_manager.h`, `sonar_live_tile.h`), `sensor_msgs` (`roslink.h`, `nav_source.h`), `geographic_msgs` (`nav_source.h`, `roslink.cpp`), `builtin_interfaces` (`sonar_live_tile.h`, `test_sonar_live_cache.cpp`), `grid_map_msgs` (`ros/grids/grid_map.h`), `grid_map_core` (`ros/grids/bathymetry_render.h`), Boost (only `boost/geometry*` headers, in `surveyarea.h`, `surveypattern.cpp`, `searchpattern.cpp`: header-only, so `build_depend` is right), `rclcpp` (included throughout), `qt_gui_cpp` (`find_package(... REQUIRED)` at line 28; its types are used directly in `rqt_helm_manager.h`), `ament_cmake_gtest` (`find_package` at line 484). `rosgraph_msgs`: no include, no `${rosgraph_msgs_*}` use; dropping line 29 is safe. `geodesy`: no include. |
+| Principle alignment | Good | Minimal; one honest note on the limits of the `retrieveData` check (finding 3). |
+| ADR compliance | Good | camp ADR-0002, the crash-library boundary and marine_colormap ADR-0003 as before. |
+| ROS conventions | Good | REP 149 tags now match use (`depend` for main-code messages, `build_depend` for header-only Boost, `test_depend` for gtest). rosdep: `libboost-dev` resolves to apt `libboost-dev` on Jazzy (noble) and Rolling (resolute and noble); `qt_gui_cpp`, `ament_cmake_gtest` resolve on both. `grid_map_msgs` / `grid_map_core` resolve on Jazzy only (finding 2). |
+
+### Findings
+
+Must-fix: none.
+
+Suggestions:
+
+1. **[Consistency]** — "Left for the Jazzy machine" item 3 still names `rosgraph_msgs` among "the new" keys, but commit 6 no longer declares it (it drops the `find_package`). Replace it with the keys commit 6 does add (`std_msgs`, `sensor_msgs`, `geographic_msgs`, `builtin_interfaces`, `grid_map_msgs`, `grid_map_core`, `libboost-dev`, `ament_cmake_gtest`). In the Files to Change table, add commit 6 to the `CMakeLists.txt` row.
+2. **[Consequences / rosdep]** — Commit 6's "Every key is an ordinary rosdep or ROS package key on both distros" is not quite true: `grid_map_msgs` and `grid_map_core` have no rosdep rule for Rolling (`rosdep resolve` errors), as `grid_map_ros`, already declared, does not either. On Rolling they come from the underlay source checkout (`project11.manifest.yaml`: grid_map, released for Jazzy only). Say so, and word Jazzy-machine item 3 so the Rolling rosdep check runs with the underlay in `--from-paths` (or skips those keys). No change to the keys.
+3. **[Verification wording]** — "Nothing in the tree calls `retrieveData`" is true of camp's own code, but Qt reaches the override: `QMimeData::text()`, `data()` and platform drag code dispatch to the virtual. The compile check is still sufficient (the declaration keeps `override`, so a wrong alias fails to compile on either major); say "nothing in camp calls it directly" and, if wanted, a one-line `EXPECT_EQ(mime->text(), <layer name>)` in `test_map_model` drives the override at run time on both majors.
+
+### Summary
+
+The revision takes in every previous finding, and each newly declared dependency matches a direct include or `find_package` in the source; `libboost-dev` resolves on Jazzy and Rolling. What remains is wording: a stale `rosgraph_msgs` mention, the grid_map rosdep note for Rolling, and the `retrieveData` reachability phrasing. Ready for implementation; the three suggestions can be taken in while implementing.
+
+### Recommended Actions
+
+- [ ] Jazzy list item 3: drop `rosgraph_msgs`, list the keys commit 6 adds; Files table: `CMakeLists.txt` also commit 6.
+- [ ] Note `grid_map_msgs` / `grid_map_core` come from the underlay on Rolling (no rosdep rule), as `grid_map_ros` does.
+- [ ] Reword the `retrieveData` claim to "not called directly in camp"; optionally add a `mime->text()` check to `test_map_model`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: revised plan review has no must-fix; its suggestions become implement directions)
+**After**: plan
+**Decision**: proceed
+
+Directions for the implement pass: (1) Jazzy-machine list item 3 must not name rosgraph_msgs; the Files table entry for commit 6 includes CMakeLists.txt. (2) grid_map_msgs/grid_map_core (like grid_map_ros) have no Rolling rosdep rule; on Rolling they come from the underlay source checkout, so the Rolling rosdep check passes the underlay in --from-paths; say so where the plan says "ordinary rosdep key on both distros". (3) retrieveData is not called directly in camp, but Qt calls it (QMimeData::text()/data(), drag and drop): add a mime->text() (or data()) check in test_map_model so the override runs on both Qt versions. (4) retrieveData is at map_item_mime_data.h:20. Host decisions, owner may veto: no Qt 6 version floor in this part; setAutoCompletion is only guarded for Qt 5.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `b135d92`
+
+Part C, the plan's seven code commits in order, then one records commit:
+- `8c6714d` CMakeLists.txt: `CAMP_QT_MAJOR` from `qt_gui_cpp_USE_QT_MAJOR_VERSION`, else 6 if `Qt6::Widgets`, else FATAL (marine_colormap_widgets' rule); `find_package(Qt${CAMP_QT_MAJOR} REQUIRED ...)`, Qt 6 adds OpenGL and SvgWidgets; 5.15 floor kept for Qt 5; status line names the major.
+- `bbfdd15` `Qt5::` -> `Qt::` (176 lines; `grep -c 'Qt5::'` = 0); the two empty `${QT_LIBRARIES}` dropped.
+- `180542c` `if(CAMP_QT_MAJOR EQUAL 6)`: executable links `Qt::SvgWidgets`, `camp_map` links `Qt::OpenGL` PUBLIC (the GL tests get it through camp_map).
+- `9cb79a9` `camp::map::MimeDataType` alias in `map_item_mime_data.h` (QMetaType / QVariant::Type by QT_VERSION), used by the declaration and definition. Checkpoint direction 3: new `MapModel.MimeDataRetrieveDataOverride` in `test/test_map_model.cpp` reaches the override through `mime->text()` (Qt's dispatch, base branch: returns the layer name) and calls the map-item branch directly with `MimeDataType{}` (returns the layer pointer). `data(MapItem::MimeType)` was tried too: it reaches the override but Qt cannot convert a `MapItem*` to bytes, so it returns empty and is not asserted.
+- `12a9ed8` `setAutoCompletion` kept on Qt 5 only, with a comment (items are added in the constructor; the combo is not editable).
+- `acb5870` package.xml format 3 (with schema line), adds rclcpp, qt_gui_cpp, std_msgs, sensor_msgs, geographic_msgs, builtin_interfaces, grid_map_core, grid_map_msgs (comment: no Rolling release, underlay), `build_depend` libboost-dev, `test_depend` ament_cmake_gtest; `find_package(rosgraph_msgs)` dropped.
+- `6f0205a` "Qt5" wording in README.md, AGENTS.md, .agents/README.md and the main.cpp comment.
+- `b135d92` plan.md: checkpoint directions 1, 2 and 4 (Jazzy item 3 lists the added keys, not rosgraph_msgs; grid_map rosdep note on Rolling; `.h:20`; Files table).
+
+Checked here (scratch copies; marine_ais_msgs and marine_colormap(_widgets) built into the scratchpad; hosted clones untouched; scratch removed):
+- Per-file `g++ -fsyntax-only -std=c++20` (survey script, fresh output dirs, 181 TUs now): Qt 6.10 176 -> 179 (after commit 4) -> 180 (after 5 and at the end); Qt 5.15 180 at every step. The one remaining "failure" in every run, both majors, is `test_path_clear_monitor.cpp`, a script gap (it generates only `test_topic_bridge.moc`); that test was built and run through CMake below.
+- Rolling configure and generate of the finished tree, tests ON and OFF: "camp: Qt 6.10.2 (major 6, from qt_gui_cpp)", no Qt-mix error. Built with `-j 4`: `CCOMAutonomousMissionPlanner` (links Qt6Svg + Qt6SvgWidgets + Qt6OpenGL), `rqt_helm_manager`, `test_map_model` (7/7 pass), `test_gggs_render` (19 pass, 1 skipped: needs a real store), `test_raster_gl_renderer` (15/15), `test_gggs_band_select` (2/2), `test_path_clear_monitor` (6/6), all with `QT_QPA_PLATFORM=offscreen`.
+- Qt 5 branch, configure level only: with a stub qt_gui_cpp setting major 5 the real CMakeLists selects Qt 5.15.18 and `Qt::Core` resolves to `Qt5::Core` (generate then stops on Rolling's Qt 6 rqt_gui_cpp/marine_colormap_widgets, expected); a mini project with the extracted block shows `Qt::Widgets -> Qt5::Widgets` and all nine `Qt::` targets defined, and the FATAL branch fires with neither input. On the real Rolling tree the Qt 6 branch is taken through `Qt6::Widgets` even without the variable.
+- `xmllint --noout` and `--schema package_format3.xsd`: valid. `git diff --check`: clean. `check_worker_alt_stacks`: OK, 8 files. Includes grepped for each added key; rosgraph_msgs and geodesy have none.
+
+Not done: no Jazzy build (Qt 5 link, `QVariant::Type` branch at run time, `setAutoCompletion` kept call) and no Qt 5 run of the new test; the whole package was not built (only the targets above); rosdep not run. These stay on the plan's Jazzy-machine list. Owner questions unchanged (setAutoCompletion intent, Qt 6 floor).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 13:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-248 at `662dc27`
+**Base**: origin/rolling
+**Depth**: Deep (reason: 12 files, 500+ changed lines; part C reviewed, ff3acd5..HEAD)
+**Must-fix**: 1 | **Suggestions**: 1
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Reviewers: static analysis (xmllint, cppcheck, git diff --check), governance, plan drift, Claude adversarial (fresh subagent; clean colcon build on Rolling, 67/67 ctest pass offscreen, ldd shows only libQt6*), cross-model gemini and codex (both completed).
+
+### Findings
+- [x] (must-fix) `rqt_helm_manager` is installed into `export_camp` (`ament_export_targets`), so its plain-signature links to versionless `Qt::Core`/`Qt::Widgets` land in the exported interface; marine_colormap ADR-0003, which the new CMake comment cites ("Same rule as marine_colormap_widgets"), says link and export `Qt<N>::X`, never versionless. The plan's premise that camp exports nothing is wrong. Link `Qt${CAMP_QT_MAJOR}::X` (at least on the exported target; all link lines for consistency with the ADR) or correct the comment and the plan's reasoning. Raised by codex (must-fix), gemini (must-fix) and Claude adversarial (suggestion) — `CMakeLists.txt:307-310`, comment `CMakeLists.txt:47-54`
+- [x] (suggestion) `MimeDataType` alias sits at `camp::map` namespace scope with a name that reads like a MIME type; a member alias of `MapItemMimeData` (e.g. `RetrieveDataType`) would be narrower (gemini) — `src/camp_map/map/map_item_mime_data.h:15-19`
+
+Dropped: gemini's setAutoCompletion must-fix (settled: guarded only); gemini's restrict-major regex (same rule as marine_colormap_widgets) and Test-component-under-BUILD_TESTING (pre-existing); gemini's leftover rosgraph_msgs/Qt5 check (grep: none); codex's Qt 6 -> Qt 5 QSettings non-ASCII rollback (speculative, not this part's change). cppcheck's deallocuse at `test/test_map_model.cpp:115` is on an untouched line.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-248 at `590c25d`
+**Addressed**: Local Review (Pre-Push) at `662dc27` (2026-12-03 13:43 -05:00)
+**Commits**: 59b7bd1, 2c0212d, 590c25d
+
+### Actions
+- [x] (must-fix) Every Qt link line now uses the versioned `Qt${CAMP_QT_MAJOR}::X` (178 lines; `grep -c 'Qt::'` = 0); the comment by the Qt selection says why (rqt_helm_manager is in export_camp, ADR-0003). Code-only commit 59b7bd1 says it supersedes bbfdd15; the plan's "camp exports nothing" reasoning corrected in 2c0212d — `CMakeLists.txt:47-60`, `CMakeLists.txt:313-316`
+- [x] (suggestion) `camp::map::MimeDataType` -> member alias `MapItemMimeData::RetrieveDataType`, used by the declaration, definition and test_map_model — `src/camp_map/map/map_item_mime_data.h:18-26`
+
+### Checks
+- Scratch copy on Rolling (core install sourced; marine_ais_msgs and marine_colormap(_widgets) built read-only into the scratch install): configure and generate with tests ON, "camp: Qt 6.10.2 (major 6, from qt_gui_cpp)", every versioned target resolved.
+- Built `rqt_helm_manager` and `test_map_model` (-j 4); `test_map_model` offscreen: 7/7 passed.
+- Exported targets file `CMakeFiles/Export/.../export_campExport.cmake`: rqt_helm_manager's INTERFACE_LINK_LIBRARIES ends `Qt6::Core;Qt6::Widgets` (no versionless Qt::).
+- Not built here: the main executable and the other tests (generate resolved their targets); no Qt 5 build. Scratch removed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent afa69c73f03c3d37b, resume 1 of 3)
+
+**Branch**: feature/issue-248 at `c8c02d2`
+**Base**: origin/rolling
+**Depth**: Deep (reason: whole part C diff, 12 files, 500+ changed lines; fix-round re-review of 59b7bd1, 2c0212d, 590c25d)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Reviewers: static analysis (no stray `Qt::`, no `Qt${CAMP_QT_MAJOR}` before it is set, git diff --check clean), governance, plan drift, Claude adversarial (fresh; Qt5-substituted CMakeLists diffed against ff3acd5: component sets unchanged), cross-model gemini and codex (both completed, suggestions only). Round 1 must-fix (versionless Qt on the exported target) is resolved by 59b7bd1.
+
+### Findings
+- [ ] (suggestion) Docs say "Qt 5 on Jazzy, Qt 6 on Rolling", but the major comes from qt_gui_cpp and is Qt 6 on Lyrical too; "Qt 6 on Rolling and later" or "the major qt_gui_cpp uses" — `README.md:26`, `AGENTS.md:46`, `.agents/README.md:4`
+- [ ] (suggestion) Plan rows 3 and 4 still describe `Qt::OpenGL`/`Qt::SvgWidgets` and a namespace-scope alias; rows now superseded by 59b7bd1 and 590c25d — `.agent/work-plans/issue-248/plan.md` (Approach rows 3-4)
+
+Dropped or already settled: setAutoCompletion guard (settled). Codex adds that the alignment combo is never loaded from the pattern, so editing another field can write a stale alignment back to the mission; that bug predates this change and belongs to the owner's existing intent question, not to part C. Exported-target dependency discovery (`ament_export_dependencies`) predates this change. Restricting the major regex, Test under BUILD_TESTING, rosgraph_msgs leftovers: as round 1 (same rule as marine_colormap_widgets / pre-existing / none found).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round-2 pre-push review approved, 0 must-fix; its two wording suggestions go to triage after publish)
+**After**: publish
+**Decision**: publish
+
+The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versioned-link fix) of CCOMAutonomousMissionPlanner on Rolling over X forwarding and zoomed and panned the map: "Camp worked. All I did was zoom and pan the map for now, but it's a good first smoke test."
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 13:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #258 at `909ca38`
+**Sources**: 1 (Local Review (Pre-Push) @ `c8c02d2`, covers `909ca38` via bookkeeping; no GitHub reviews or conversation comments; no CI registered on `rolling`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `c8c02d2`, covers `909ca38` via bookkeeping) Docs say "Qt 5 on Jazzy, Qt 6 on Rolling", but the major comes from `qt_gui_cpp` and is Qt 6 on Lyrical and later too; reword to "Qt 6 on Rolling and later" (or "the major `qt_gui_cpp` uses") — `README.md:26`, `AGENTS.md:46`, `.agents/README.md:4`
+- [x] (suggestion, Local Review (Pre-Push) @ `c8c02d2`, covers `909ca38` via bookkeeping) Plan Approach rows 3-4 still describe linking `Qt::OpenGL`/`Qt::SvgWidgets` and a namespace-scope `retrieveData` alias, superseded by 59b7bd1 and 590c25d (member alias); update the rows so the plan the Jazzy backport reads matches what shipped — `.agent/work-plans/issue-248/plan.md`
+
+### Notes
+- Already in the PR body's "Open for the owner", not action items here: no Qt 6 version floor (host decision, owner may veto); the intent of `setAutoCompletion` (only guarded here); the pre-existing survey-pattern alignment combo box defect (never set from the pattern; not from this PR).
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two small wording suggestions, both valid; fix before the merge question)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab41b10ed59cb4db8, resume 1 of 3)
+
+**PR**: #258 at `7e194c8`
+**Addressed**: Integrated Review at `909ca38` (2026-12-03 13:53 -05:00)
+**Commits**: 48068f8, 7e194c8
+
+### Actions
+- [x] Docs now say the Qt major is the one qt_gui_cpp uses (Qt 5 on Jazzy, Qt 6 on Lyrical, Rolling and later); code-only docs commit 48068f8, in AGENTS.md only that factual line changed — `README.md:26`, `AGENTS.md:46-47`, `.agents/README.md:3-4`
+- [x] Plan Approach row 3 names `Qt${CAMP_QT_MAJOR}::OpenGL`/`SvgWidgets` (59b7bd1), row 4 the member alias `MapItemMimeData::RetrieveDataType` (590c25d); records commit 7e194c8 — `.agent/work-plans/issue-248/plan.md`
+
+### Checks
+- Text-only changes; no build (as directed). Commits ran every pre-commit hook.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #258 at `c04d4ec`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) Qt 6 follows network redirects by default (NoLessSafeRedirectPolicy) where Qt 5 did not; tile and capabilities requests set no policy, so a map server can now redirect camp to another host and the result is cached under the original key. Set an explicit redirect policy on both majors, or accept the Qt 6 default deliberately (follow-up) — `src/camp_map/util/cached_file_loader.cpp:79`
+- [ ] (suggestion) Pre-existing: the installed export (ament_export_targets) has no ament_export_dependencies, so a fresh find_package(camp) consumer linking camp::rqt_helm_manager is not given Qt${CAMP_QT_MAJOR}/rqt_gui_cpp targets; the versioned-name comment's rationale depends on that. Follow-up, verify with an install-tree consumer — `CMakeLists.txt:333`
+
+Codex finding on the setAutoCompletion guard / alignment combo (`src/camp/surveypatterndetails.cpp:28`) dropped: the pre-existing alignment defect is settled out of scope.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a42964de9d6a71cf8, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #258 at `3c0ac33`
+**Sources**: 1 (Local Review @ `c04d4ec`, covers `3c0ac33` via bookkeeping; no GitHub reviews or conversation comments; no CI registered on `rolling`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The Integrated Review at `909ca38` had two findings. Implementation `c04d4ec` fixed both (commits 48068f8 and 7e194c8), so they are closed.
+
+### Findings
+- [x] (suggestion, Local Review @ `c04d4ec`, covers `3c0ac33` via bookkeeping) The exported `rqt_helm_manager` (`install(TARGETS ... EXPORT export_camp)`, `ament_export_targets` at `CMakeLists.txt:333`) has an interface that names `Qt${CAMP_QT_MAJOR}::Core`/`Widgets`, `rqt_gui_cpp::rqt_gui_cpp`, `rclcpp::rclcpp`, `tf2_ros::tf2_ros` and `${marine_interfaces_TARGETS}`. There is no `ament_export_dependencies` anywhere, so a `find_package(camp)` consumer never finds those packages, and the imported targets are undefined. This PR's new comment at `CMakeLists.txt:56-58` assumes consumers resolve the versioned Qt names, which only works once camp exports these dependencies. Fix in this PR: add `ament_export_dependencies(Qt${CAMP_QT_MAJOR} rqt_gui_cpp rclcpp tf2_ros marine_interfaces)`, the packages the exported interface names, before `ament_package()`. — `CMakeLists.txt:333`
+
+### Notes
+- For the owner (host decision; the owner may veto it): on Qt 6, `QNetworkAccessManager` follows redirects by default (`NoLessSafeRedirectPolicy`: it follows them, but never from https to http). Qt 5 did not follow them, and `CachedFileLoader::load` sets no policy (`src/camp_map/util/cached_file_loader.cpp:79`). On Rolling, a tile or capabilities server can now redirect camp to another host. The body that comes back is cached under the original request's key. That is ordinary semantics for a followed redirect: the content answers the URL camp asked for, and the poisoned-cache check (#177) still applies. So I do not count it as a correctness bug in this diff. Keep the Qt 6 default; nothing is set on Qt 5 now.
+- Already in the PR body's "Open for the owner": no Qt 6 version floor; what `setAutoCompletion` was meant to do; the older survey-pattern alignment combo box defect.
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: one small valid finding, exported dependencies, within reach in this PR)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab41b10ed59cb4db8, resume 2 of 3)
+
+**PR**: #258 at `cab17c5`
+**Addressed**: Integrated Review at `3c0ac33` (2026-12-03 13:57 -05:00)
+**Commits**: e7625e6, cab17c5
+
+### Actions
+- [x] `ament_export_dependencies(Qt${CAMP_QT_MAJOR}Core Qt${CAMP_QT_MAJOR}Widgets rqt_gui_cpp rclcpp tf2_ros marine_interfaces)` after `ament_export_targets`; code-only commit e7625e6. Qt is exported by its per-module packages, following marine_colormap_widgets (`Qt${MCW_QT_MAJOR}Widgets`), not the suggested bare `Qt${CAMP_QT_MAJOR}` — `CMakeLists.txt:334-344`
+
+### Checks
+- Scratch Rolling build (core install sourced; marine_ais_msgs, marine_colormap(_widgets) built read-only into scratch): camp tests OFF, full build -j 4 and install, "camp: Qt 6.10.2".
+- Installed `export_campExport.cmake` INTERFACE_LINK_LIBRARIES names exactly marine_interfaces::*, rqt_gui_cpp::rqt_gui_cpp, rclcpp::rclcpp, tf2_ros::tf2_ros, Qt6::Core, Qt6::Widgets; the extras file exports "Qt6Core;Qt6Widgets;rqt_gui_cpp;rclcpp;tf2_ros;marine_interfaces".
+- Scratch consumer (`find_package(camp)`, links `camp::rqt_helm_manager`) configures, builds and runs (rc 0). Control: with the exported list emptied in the installed extras file, the consumer's configure fails ("link interface of target camp::rqt_helm_manager contains ... but the target was not found").
+- Scratch removed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 14:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent afa69c73f03c3d37b, resume 2 of 3)
+
+**PR**: #258 at `dc37e31`
+**Depth**: Deep (reason: round 3 convergence check per handoff; scope 48068f8 and e7625e6)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (round-3 convergence check, per handoff). Checked: e7625e6's ament_export_dependencies list (Qt${CAMP_QT_MAJOR}Core, Qt${CAMP_QT_MAJOR}Widgets, rqt_gui_cpp, rclcpp, tf2_ros, marine_interfaces) matches package for package the INTERFACE_LINK_LIBRARIES of rqt_helm_manager in the installed export_campExport.cmake (marine_interfaces::*, rqt_gui_cpp::, rclcpp::, tf2_ros::, Qt6::Core, Qt6::Widgets), and rqt_helm_manager has no other link lines (CMakeLists.txt:306-316). Qt5Core/Qt5Widgets and Qt6Core/Qt6Widgets are each real per-module config packages, so the same list resolves on both majors; same form as marine_colormap_widgets (Qt${MCW_QT_MAJOR}Widgets). 48068f8 docs now say the major is qt_gui_cpp's: Qt 5 on Jazzy, Qt 6 on Lyrical, Rolling and later; accurate in all three files.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 14:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a42964de9d6a71cf8, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #258 at `754f244`
+**Sources**: 1 (Local Review @ `dc37e31`, covers `754f244` via bookkeeping; no GitHub reviews or conversation comments; no CI registered on `rolling`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The Integrated Review at `3c0ac33` left one finding, the exported dependencies. Commit e7625e6 fixed it, and the Implementation `dc37e31` checked it with an install-tree consumer and a control run. That closes it. The Local Review at `dc37e31` is approved with 0 must-fix and 0 suggestions. Its "- [ ] No issues found. LGTM." line is not a finding, so it is not carried here.
+
+### Findings
+
+### Notes
+- For the owner, already in the PR body's "Open for the owner": no Qt 6 version floor (a host decision; the owner may veto it); what `setAutoCompletion` was meant to do (the call is only guarded here); the older survey-pattern alignment combo box defect (not from this PR).
+- For the owner: on Qt 6, `QNetworkAccessManager` follows redirects by default (`NoLessSafeRedirectPolicy`), where Qt 5 did not. `CachedFileLoader::load` sets no policy (`src/camp_map/util/cached_file_loader.cpp:79`). A tile or capabilities server can now redirect camp on Rolling, and the result is cached under the original key. This is ordinary semantics for a followed redirect, not a correctness bug in this diff; for now the Qt 6 default is kept.
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge (Recommended)" for camp#258 into rolling. camp has no CI on rolling; merged with --no-wait under the owner's port rule (2026-12-01). Host decisions listed for veto and not vetoed: no Qt 6 floor; setAutoCompletion guarded on Qt 5 only; Qt 6 default redirect policy kept.

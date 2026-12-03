@@ -25,7 +25,12 @@ void SurveyPatternDetails::setSurveyPattern(SurveyPattern *surveyPattern)
     ui->startPoint->setWaypoint(surveyPattern->startLocationWaypoint());
     if(surveyPattern->endLocationWaypoint())
         ui->oppositePoint->setWaypoint(surveyPattern->endLocationWaypoint());
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // Qt 6 removed QComboBox::setAutoCompletion. The call passes an alignment
+    // to a bool setter of a non-editable combo, where it has no effect, so it
+    // is only kept on Qt 5 (setCurrentIndex may have been meant).
     ui->alignmentComboBox->setAutoCompletion(surveyPattern->alignment());
+#endif
     onSurveyPatternUpdated();
 }
 

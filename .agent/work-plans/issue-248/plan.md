@@ -6,87 +6,65 @@ https://github.com/rolker/camp/issues/248  (tracking issue, delivered in parts A
 
 ## Context
 
-Part A (both-distro source fixes, Qt rosdep keys, CMake 3.28 and C++20 floors) is merged: pull request 255, `4fd89ca`, backport with the agent on the owner's Jazzy machine. This plan gives the full approach for **part B: the ROS API changes Rolling needs, each written so it also builds on Jazzy** (Jazzy: rclcpp 28.1, geometry2 0.36.23, message_filters 4.11.18, rqt 1.6.4, grid_map 2.2.2, the versions `ros/rosdistro` `jazzy/distribution.yaml` releases on 2026-12-03; Rolling: what is installed here). The list is taken from the tree at `4fd89ca`, not from the issue: the per-file syntax check of part A, re-run here, and the 24 `ament_target_dependencies` calls in `CMakeLists.txt`.
+Parts A (#255, `4fd89ca`) and B (#257, `ff3acd5`) are merged into `rolling`. This revision gives the full approach for **part C: Qt 6 on Rolling, Qt 5 on Jazzy, from one tree**. Part B's detail is in git history (this file at `f81ae51`). State at `ff3acd5`: `CMakeLists.txt` still has `find_package(Qt5 5.15 ...)` (line 48) and 176 `Qt5::` references; `package.xml` has the Qt 5 and Qt 6 rosdep keys (part A) and `tf2_ros >= 0.36.13` and `visualization_msgs` (part B). Facts taken from `/home/roland/project11/.notes/camp-qt6-survey.md` (Qt 6.10 syntax check: only 4 translation units fail on Qt, all in this part) and re-checked here where noted.
 
 ### Parts (overview)
 
 | Part | Content | State |
 |---|---|---|
 | A | Both-distro source fixes, Qt rosdep keys, `cmake_minimum_required(3.28)`, C++20 | merged (#255); Jazzy backport with the Jazzy machine |
-| B | This plan: `ament_target_dependencies` replaced (24 calls); the `tf2_ros` `.h` includes (19 lines); `tf2_ros` node-interfaces constructors (`CreateTimerROS` 3 sites, `TransformListener` 3 sites, `MessageFilter` 1); `message_filters::Subscriber::subscribe` QoS; `rclcpp::get_log_directory`; `rqt_gui_cpp/plugin.hpp` | this plan |
-| C | Qt selection in CMake (follow `qt_gui_cpp` as marine_colormap does), versionless `Qt::` targets, per-major components, `retrieveData` guard (`map_item_mime_data`), `surveypatterndetails.cpp:28` Qt 5-only guard, `package.xml` format 3 and the missing entries (`qt_gui_cpp`, `rclcpp`, `tf2_ros`, `visualization_msgs`, ...), "Qt5" wording in the docs | after B |
+| B | `ament_target_dependencies` replaced; `tf2_ros` `.hpp`; node-interfaces constructors; `message_filters` QoS; `get_log_directory`; `rqt_gui_cpp/plugin.hpp` | merged (#257, `ff3acd5`) |
+| C | This plan: Qt selection in CMake, versioned `Qt${CAMP_QT_MAJOR}::` targets (first versionless `Qt::`, corrected in review), Qt 6 modules, two Qt 6 source guards, `package.xml` format 3 and missing entries, "Qt5" wording | this plan |
 | D | CI: `rolling` trigger and a Rolling job | |
 | E | Operator test on Rolling (High-DPI, Wayland, saved window state, QList) | a person |
 
-## Approach (part B)
+## Approach (part C)
 
-One fix per commit, code only, in this order (commit 1 first: the new header in 6 includes the `.hpp` names). No `.agent/` file in these commits. Every guard is the smallest one that picks the right call; a guard is used only where no single form compiles on both.
+One fix per commit, code only (no `.agent/` file), in this order. After commit 1 every commit builds on Jazzy exactly as before (Qt 5); only on Rolling does the result change.
 
-| # | Commit | Site(s) | Before → after | Why valid on Jazzy too |
+| # | Commit | Site(s) | Before -> after | Why valid on both |
 |---|---|---|---|---|
-| 1 | Include the `tf2_ros` headers by their `.hpp` names | 19 lines in 14 files: `buffer.h` 12 (`camp/ros/{ros_common,ros_context,tf_dispatcher,topic_bridge}.h`, `camp/collision_monitor/collision_monitor_converter.h`, `camp_map/ros/{ros_common,transform_cache}.h`, `test/test_{collision_monitor_converter,grid_layer_visibility,layer_draw_class,topic_bridge,transform_cache}.cpp`), `transform_listener.h` 3 (both `ros_common.h`, `test_topic_bridge.cpp`), `create_timer_ros.h` 3 (both `node_thread.cpp`, `test_topic_bridge.cpp`), `message_filter.h` 1 (`tf_dispatcher.h`) | `tf2_ros/<name>.h` → `tf2_ros/<name>.hpp` | On Rolling the `.h` forms still exist but print `#warning ..._HEADER_DEPRECATION` (102 warnings over the 180 files). All four `.hpp` names first appear in geometry2 **0.36.13** (absent at 0.36.12, checked at the tags) and are in the release Jazzy ships now, **0.36.23** (`ros2-gbp/geometry2-release` tag `release/jazzy/tf2_ros/0.36.23-1`). So no guard: the commit raises camp's Jazzy floor to `tf2_ros` 0.36.13 (part A already needs `tf2` 0.36.7). Warnings only, not a build break; it is in B because the host's checkpoint put it here. |
-| 2 | Link the ROS dependencies with `target_link_libraries` | `CMakeLists.txt`, 24 calls (executable 1, `rqt_helm_manager` 1, `camp_map_ros` 1, tests 21) | `ament_target_dependencies(T pkgs...)` → `target_link_libraries(T ...)`, plain signature as before, with `${<pkg>_TARGETS}` for message packages (geometry_msgs, nav_msgs, nav2_msgs, std_msgs, std_srvs, visualization_msgs, marine_ais_msgs, marine_interfaces, marine_nav_interfaces) and `<pkg>::<pkg>` for libraries (rclcpp, tf2, tf2_ros, tf2_geometry_msgs, message_filters, rqt_gui_cpp, marine_autonomy, marine_colormap, marine_nav_tasks, marine_tiled_raster_store). `grid_map_ros` exports no target on either distro (`ament_export_libraries` only, Rolling 2.5.0 and `jazzy` branch), so its 6 targets get `target_include_directories(T PUBLIC ${grid_map_ros_INCLUDE_DIRS})` and `${grid_map_ros_LIBRARIES}`, as s57_tools does. The comment above `camp_map_ros`'s link line (it names `ament_target_dependencies`) is reworded to stay true. | Rolling has no `ament_target_dependencies` (cause 1 of unh_marine_autonomy#415). The form is the tracking issue's and the ported repositories' (`marine_sidescan_mosaic`, `helm_manager`, `s57_layer`). Every target named exists on Jazzy: each library package exports it on its `jazzy` branch / Jazzy release (read: message_filters 4.11.18, rqt_gui_cpp, tf2_ros, tf2_geometry_msgs, marine_autonomy, marine_colormap, marine_nav_tasks, marine_tiled_raster_store), and the Jazzy function itself linked exactly `${pkg}_TARGETS` when set (read on ament_cmake `jazzy`), so the link set is the same except `tf2_ros::static_transform_broadcaster_node`, which camp does not use. A package not found would have stopped Jazzy's configure (the function checks `${pkg}_FOUND`), so today's Jazzy build proves every name is found where it is used. Dropped: the function's extra `PRIVATE` include of the targets' include directories in ament order (the targets carry them). |
-| 3 | `crash_log_path`: Rolling's log-directory function | `src/camp/crash_log_path.cpp:8,22` | `#if __has_include("rclcpp/log_directory.hpp")`: include it and call `rclcpp::get_log_directory()`; `#else` the existing `rclcpp/logger.hpp` and `rclcpp::get_logging_directory()`. Both `.string()`, inside the existing `try`. | Rolling removed `get_logging_directory` and added `log_directory.hpp` (`std::filesystem::path`); Jazzy has no `log_directory.hpp`, so it keeps today's line. Considered: calling `rcl_logging_get_logging_directory` (C, on both) needs a new direct dependency and the allocator handling rclcpp does; larger. |
-| 4 | `rqt_helm_manager`: `plugin.hpp` on Rolling | `src/camp/helm_manager/rqt_helm_manager.h:4` | `#if __has_include(<rqt_gui_cpp/plugin.hpp>)` `.hpp` `#else` `plugin.h` | Rolling's rqt_gui_cpp has only `plugin.hpp`, Jazzy's (1.6.4) only `plugin.h`. |
-| 5 | `topic_bridge`: pass `rclcpp::QoS` to `subscribe` on Rolling | `src/camp/ros/topic_bridge.h:125` | `if constexpr (requires { subscriber_.subscribe(node_, topic, qos, options); })` the QoS call, `else` today's `qos.get_rmw_qos_profile()` call | Rolling's message_filters (8.0) takes only `const rclcpp::QoS &`, Jazzy's (4.11.18) only `rmw_qos_profile_t`; message_filters has no version header on either. The constructor is a class-template member and `subscriber_` depends on `MsgT`, so the branch not taken is never instantiated. This is camp's first C++20-only construct (C++20 is the floor since part A); a C++17 `decltype` trait would do the same in more lines. |
-| 6 | `tf2_ros_compat.h`: `CreateTimerROS` from node interfaces | new `src/camp_map/ros/tf2_ros_compat.h`; `camp/ros/node_thread.cpp:33`, `camp_map/ros/node_thread.cpp:27`, `test/test_topic_bridge.cpp:135`; `CMakeLists.txt`: `src/camp_map` added to `test_topic_bridge`'s include directories | `std::make_shared<tf2_ros::CreateTimerROS>(base, timers)` → `tf2_ros_compat::makeCreateTimerROS(node_)` | Rolling's (geometry2 0.45.0 and later) takes `RequiredInterfaces` (`NodeInterfaces<Base, Timers>`, built from `*node`); Jazzy's the two interface pointers. No call compiles on both. The header holds the trait `TakesNodeInterfaces<T>` (`std::void_t<typename T::RequiredInterfaces>`), the form mru_transform uses (cause 14), and a template helper so both branches are dependent. Why not a version macro: `tf2_ros/version.h` exists on Jazzy only from 0.36.22 (`ament_generate_version_header` first in that tag's `CMakeLists.txt`; absent at 0.36.21), which would raise the floor again; `__has_include` cannot tell (both have every `.hpp`). All three classes changed at 0.45.0 (checked at tags 0.44.0 and 0.45.0). Header in `camp_map/ros` (the ROS library both executables and the test can reach; ADR-0002 keeps only `camp_map`'s core ROS-free). |
-| 7 | `TransformListener` on the node itself, both distros | same three files: `node_thread.cpp:39` / `:33`, `test_topic_bridge.cpp:138`; a new test in `test_topic_bridge.cpp` | `std::make_unique<tf2_ros::TransformListener>(*buffer_, node_)` → `tf2_ros_compat::makeTransformListener(*buffer_, node_, true)` (Rolling: `(buffer, *node, spin_thread)`; Jazzy: `(buffer, node, spin_thread)`) | Not in the checkpoint's list; found by the syntax check: on Rolling a `shared_ptr` node does not compile (cause 14). `spin_thread` is `true`, Jazzy's default that today's call used, so the listener keeps its own thread on both. New test `TopicBridgeTest.transformListenerSubscribesFromTheNodeItself`: the `/tf` subscription is on the fixture's node (the silent raw-pointer form makes a hidden node and fails it on Rolling). |
-| 8 | `tf_dispatcher`: `MessageFilter` from node interfaces | `src/camp/ros/tf_dispatcher.h:61` | `if constexpr (tf2_ros_compat::TakesNodeInterfaces<Filter>::value)` `make_shared<Filter>(*buffer_, frame, queue, *node_, timeout)`, `else` today's logging/clock-interface call | Same change in geometry2 0.45.0; `MessageFilter<MsgT>` depends on `MsgT`, so in place, no helper. |
+| 1 | Pick the Qt major from `qt_gui_cpp` | `CMakeLists.txt:28` and `:48-58` | Keep `find_package(qt_gui_cpp REQUIRED)`; add `CAMP_QT_MAJOR`: `qt_gui_cpp_USE_QT_MAJOR_VERSION` if numeric, else `6` if `TARGET Qt6::Widgets`, else `FATAL_ERROR` naming both inputs (the rule and wording of `marine_colormap_widgets/CMakeLists.txt:29-49`, ADR-0003 there). Then `find_package(Qt${CAMP_QT_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Test Concurrent Positioning Network Svg Xml)`; Qt 6 adds `OpenGL SvgWidgets`. The 5.15 floor check becomes `if(CAMP_QT_MAJOR EQUAL 5 AND Qt5Widgets_VERSION VERSION_LESS 5.15)`; its `SEND_ERROR` else branch goes (REQUIRED covers it). `message(STATUS ...)` names the major. | Jazzy's `qt_gui_cpp` sets the variable to 5 (survey, read from its `jazzy` file); Rolling's no longer sets it and defines `Qt6::Widgets`. Not "Qt 6 if found": Ubuntu 24.04 has Qt 6 too while rqt is Qt 5. This also removes Rolling's Qt 5 / Qt 6 mix error on `rqt_helm_manager` and `camp_map`. |
+| 2 | Link the versionless `Qt::` targets | `CMakeLists.txt`, 176 `Qt5::X` lines (all `target_link_libraries`, including `rqt_helm_manager`, `camp_map`, 40-odd tests); drop the two empty `${QT_LIBRARIES}` (lines 239, 282) | `Qt5::X` -> `Qt::X` | Qt 5.15 defines `Qt::Core`, `Qt::Widgets`, ... (verified in the survey against 5.15.18); Qt 6 does too. Only one major is ever found in camp, so a versionless name cannot resolve to the wrong one (marine_colormap's caution is for a package that exports it). A mechanical `sed`, checked by `grep -c 'Qt5::'` = 0. **Corrected after the pre-push review (d93efb2):** camp does export a target — `rqt_helm_manager` is installed into `export_camp` (`ament_export_targets`), so its Qt links are part of the exported interface and ADR-0003's rule applies. The links are now the versioned `Qt${CAMP_QT_MAJOR}::X` on every link line (superseding `Qt::X`). |
+| 3 | Link Qt 6's extra modules | `camp_map` (PUBLIC list, ~line 364): `QOpenGLTexture`, `QOpenGLShaderProgram`, `QOpenGLFramebufferObject` are in Qt 6's `OpenGL` module (Qt 5: in Gui); executable (line 232): `QGraphicsSvgItem` (`roslink.cpp`, `point.cpp`) is in `SvgWidgets`; the three GL tests (`test_gggs_render`, `test_raster_gl_renderer`, `test_gggs_band_select`) get `Qt${CAMP_QT_MAJOR}::OpenGL` through `camp_map` or their own line | `if(CAMP_QT_MAJOR EQUAL 6)` `Qt${CAMP_QT_MAJOR}::OpenGL` / `Qt${CAMP_QT_MAJOR}::SvgWidgets` appended (versioned names since 59b7bd1) | Qt 5 branch links nothing new. One guarded block per target, not an interface variable. |
+| 4 | `MapItemMimeData::retrieveData` on Qt 6 | `src/camp_map/map/map_item_mime_data.h:20`, `.cpp:24` | `QVariant::Type type` -> the member alias `MapItemMimeData::RetrieveDataType` in the header (a namespace-scope `MimeDataType` until 590c25d; used by the declaration, the definition and `test_map_model`), chosen by `#if QT_VERSION >= QT_VERSION_CHECK(6,0,0)` (`QMetaType`, else `QVariant::Type`); one declaration and one definition use the alias; the body is unchanged (`ret.setValue(map_item_)`, base call). | Qt 6 changed the virtual's parameter type, so no single signature overrides on both (survey: breaks `map_item_mime_data`, `map`, `layer_list`). This and commit 5 are the only `QT_VERSION` guards in camp. |
+| 5 | `SurveyPatternDetails`: Qt 5-only call | `src/camp/surveypatterndetails.cpp:28` | wrap `setAutoCompletion(alignment())` in `#if QT_VERSION < QT_VERSION_CHECK(6,0,0)`, with a comment saying why | `QComboBox::setAutoCompletion` is removed in Qt 6. The call passes an `Alignment` enum to a bool setter on a non-editable combo (`surveypatterndetails.ui:74`, no items added there): it reads like a slip for `setCurrentIndex`. Minimal change keeps Qt 5 behaviour and drops a call that has no effect on a non-editable combo; the intent question goes to the owner (below), not fixed here. |
+| 6 | `package.xml` format 3 and the missing entries | `package.xml`; `CMakeLists.txt:29` | `format="2"` -> `"3"`. Each addition below was checked against a direct `#include` in `src/` or `test/` (or a `find_package`). `<depend>`: `rclcpp` and `qt_gui_cpp` (both `find_package(... REQUIRED)`; `rclcpp` included throughout), `std_msgs` (main code: `roslink.{h,cpp}`, `helm_manager.{h,cpp}`, `mission_manager.h`, `sonar_live_tile.h`; its `find_package` stays in the tests block, which is a CMake matter outside this part), `sensor_msgs` (`nav_source.h`, `roslink.h`), `geographic_msgs` (`nav_source.h`, `roslink.cpp`), `builtin_interfaces` (`sonar_live_tile.h`, `test_sonar_live_cache.cpp`), `grid_map_msgs` (`ros/grids/grid_map.h`), `grid_map_core` (`ros/grids/bathymetry_render.h`). `<build_depend>libboost-dev</build_depend>` (header-only Boost.Geometry: `surveypattern.cpp`, `searchpattern.cpp`, `surveyarea.h`; no runtime library). `<test_depend>ament_cmake_gtest</test_depend>` before `<export>`. **`rosgraph_msgs` is not declared; its unused `find_package(rosgraph_msgs REQUIRED)` (line 29) is dropped** (nothing in `src/` or `test/` includes or links it; checked with grep). Qt keys stay unconditional (part A decision). | Format 3 is read by Jazzy and Rolling tooling; no new key needs it. Every key is an ordinary rosdep or ROS package key on both distros, except `grid_map_msgs` and `grid_map_core` (like the already declared `grid_map_ros`): grid_map has no Rolling release, so on Rolling they come from the underlay source checkout and the Rolling rosdep check passes the underlay in `--from-paths`. Each key names what the code includes directly, so a build no longer depends on a sibling pulling it in. `tf2_ros`, `visualization_msgs` already there (part B). `sound_play` stays commented. `tf2` was added to CMake in part B; `geodesy` is not included anywhere (checked). `xmllint` checks the file. |
+| 7 | Say Qt 6 where the docs say Qt5 | `README.md:26`, `AGENTS.md:46`, `.agents/README.md:3`, comment `src/camp/main.cpp:36` | "Qt5" / "QT5" -> "Qt (5 on Jazzy, 6 on Rolling)" | Docs only. The Qt 5.15 comments in `vector_layer.cpp` and `grid_map.cpp` describe Qt 5.15 behaviour specifically and stay. |
 
-Part B: **8 code commits**, 18 files (17 changed, 1 new). All 8 were applied together to a scratch copy for the checks below; the per-commit runs are the implementation's. Then the records in their own commit(s).
+Part C: **7 code and doc commits**, then the records in their own commit(s). The `.agent/work-plans/issue-*` mentions of Qt5 are history and stay.
 
-## Checked and left
+## Verification (planned)
 
-- `rclcpp::spin_some` (free function) deprecated on Rolling: `test/test_grid_layer_visibility.cpp:106,466`, warning only; proposed issue (as in mru_transform's follow-up).
-- `cmake/check_crash_lib_deps.cmake:11` mentions `ament_target_dependencies` in a narrative comment about how the boundary could erode; left as it is.
-- No `Waitable` subclass, Nav2 node type, `declareParameter`, `create_client` on Nav2, or `TransformBroadcaster` in camp (causes 7, 13, 16, 17 do not apply).
-- Nothing moved to part C or out. The Rolling generate error on the Qt 5 / Qt 6 mix (`rqt_gui_cpp` and `marine_colormap_widgets` are Qt 6) stays part C.
+The package cannot be built as a whole here (`marine_ais_msgs`, `marine_colormap` missing from the hosted Rolling core/ui layers; `ros-rolling-sound-play` not installed), so:
 
-## Verification here
-
-Machine: Ubuntu 26.04, GCC 15, CMake 4.2.3, Qt 5.15.18 and 6.10.2, Rolling; `marine_ais_msgs`, `marine_colormap` and `marine_colormap_widgets` built into the session scratchpad (nothing in the owner's trees written).
-
-**Per-file `g++ -fsyntax-only`**, part A's method (script rebuilt in the scratchpad: same flags, Rolling includes, `uic` and `moc` regenerated into a fresh output directory per run, `xargs -P 4`), at `4fd89ca` and on a scratch copy with all 8 changes:
-
-| Configuration | Pass at `4fd89ca` | With the 8 changes | Newly failing | Still failing |
-|---|---|---|---|---|
-| Qt 5.15, C++20 | 173 / 180 | **180 / 180** | none | none |
-| Qt 6.10, C++20 | 169 / 180 | 176 / 180 | none | 4, all part C: `map_item_mime_data`, `map`, `layer_list`, `surveypatterndetails` |
-| Qt 5.15, C++17 | 170 / 180 | 173 / 180 | none | 7: Rolling's `message_filters`/`class_loader` headers need C++20, and commit 5's `requires`. No longer a target configuration: camp builds as C++20 on both distros since part A. Kept for comparison with part A's tables. |
-
-Fixed in both C++20 configurations: `crash_log_path`, `rqt_helm_manager`, both `node_thread`, `collision_monitor`, `footprint`, `test_topic_bridge`. The `tf2_ros` header deprecation warnings go from 612 lines in the logs to 0.
-
-**The Jazzy branches, against Jazzy headers**: geometry2 0.36.23's `tf2_ros` and message_filters 4.11.18's headers (fetched from their tags into the scratchpad, put before Rolling's include directories; rclcpp is still Rolling's): the five files with the new branches (`node_thread.cpp` ×2, `test_topic_bridge.cpp`, `collision_monitor.cpp`, `footprint.cpp`) compile, and a probe with `static_assert`s shows the trait and the `requires` pick the Jazzy branch there and the Rolling branch on Rolling's headers, for all four classes. Not checked this way: commits 3 and 4 (Jazzy rclcpp and rqt_gui_cpp headers not mixed in; their `#else` branches are today's unchanged lines).
-
-**CMake configure on Rolling, with commit 2** (scratch copy, `BUILD_TESTING` ON and OFF): configure completes with **no stand-in** for `ament_target_dependencies` (part A needed one). Generate stops only on the two Qt-mix errors (`rqt_helm_manager`, `camp_map`), which are part C. To show part B's link lines resolve, a second scratch copy with `Qt5` swapped for `Qt6` (part C's job, not proposed here) generates with no error in both modes, and the executable's link line names every package (visualization_msgs included with tests off).
-
-**Built and run on Rolling** (same Qt 6 scratch copy, so a part C stand-in, not a claim about part C): `test_topic_bridge` (14 tests, the new one included) and `test_crash_handler` (12) build and pass. Mutation check of the new test: the listener helper's Rolling branch changed to `node.get()` (the silent form) fails it ("no /tf subscription on /camp_topic_bridge_test_0"); restored, it passes. Nothing else was built; the application was not run. Nothing here is a Jazzy build.
-
-**During implementation**: per commit, the syntax check on that commit's files in the three configurations (fresh output directory), before = parent; once on the finished branch, the full run and both configures above, which must match this plan's results; `cmake -DSOURCE_DIR=. -P cmake/check_worker_alt_stacks.cmake`; `git diff --check`.
+1. **Per-file `g++ -fsyntax-only`**, part A/B's method (survey `run_check.sh`, C++20, fresh output directory), Qt 6.10 and Qt 5.15, before = `ff3acd5`: expected Qt 5 stays 180/180 and Qt 6 goes 176 -> 180 (commits 4 and 5 fix exactly the four failing files). Commit 4 and 5 are also checked individually this way.
+2. **CMake configure and generate on Rolling** in a scratch copy with `marine_ais_msgs` and `marine_colormap(_widgets)` built into the scratchpad (as in part B): expect no Qt-mix error and the status line "Qt 6" (this is the first real check of commits 1-3, including `Qt::OpenGL`, `Qt::SvgWidgets`, `Qt::Positioning` resolving). If a still-missing package blocks generate, say so and cut the check to configure.
+3. **The Qt 5 branch** cannot be generated on Rolling (rqt is Qt 6). Configure-level only: a stub `qt_gui_cpp` config setting `qt_gui_cpp_USE_QT_MAJOR_VERSION=5` (scratchpad, nothing installed) shows the selection takes the Qt 5 path, finds Qt 5.15 and defines the `Qt::` targets used; and the FATAL branch fires when neither input is present. Not a Jazzy build.
+4. **Build and run** on the scratch Qt 6 copy the tests that touch the changed sites: `test_map_model` (its drag-reorder at `test/test_map_model.cpp:182-189` calls `Map::mimeData` and `dropMimeData`), plus the GL tests under `QT_QPA_PLATFORM=offscreen`. Checked in the source: `Map::dropMimeData` and `LayerList` read the item through `mapItem()` (`map.cpp:267`, `layer_list.cpp:27`), not through `retrieveData`, so that test shows the header compiles and the class works on Qt 6 but does **not** reach the overridden function. Nothing in camp calls `retrieveData` directly, but Qt does (`QMimeData::text()`/`data()`, drag and drop); commit 4 adds a `test_map_model` test that reaches the override through `mime->text()` and calls its map-item branch with the alias, so it runs on both majors (Checkpoint `a044313`). Nothing else is claimed built.
+5. `xmllint --noout` on `package.xml` (cause 9 ordering), and a grep of every `<depend>` against the includes for each key commit 6 adds, `git diff --check`, `cmake -DSOURCE_DIR=. -P cmake/check_worker_alt_stacks.cmake`, `grep -c 'Qt5::' CMakeLists.txt` = 0.
 
 ## Left for the Jazzy machine (list for the pull request body)
 
-1. Check `ros-jazzy-tf2-ros` is 0.36.13 or later (Jazzy releases 0.36.23); commit 1 does not build against older.
-2. Cherry-pick the 8 code commits onto `jazzy` (after part A's backport) and `colcon build --packages-up-to camp`: the real compile of every `#else` / Jazzy branch (`get_logging_directory`, `plugin.h`, the `rmw_qos_profile_t` subscribe, the two-pointer `CreateTimerROS`, the pointer `TransformListener`, the interface-pointer `MessageFilter`), and that the trait picks them (Jazzy declares no `RequiredInterfaces`; a wrong pick would not compile).
-3. Before and after the cherry-pick, compare the libraries on `CCOMAutonomousMissionPlanner`'s and `camp_map_ros`'s link lines (`build/camp/CMakeFiles/<target>.dir/link.txt`); expected the same set, order aside. And configure + generate with no new warning or error.
-4. `colcon test --packages-select camp`: all tests, in particular `test_topic_bridge` (with the new listener test), `test_crash_handler` (`crash_log_path`), `test_transform_cache`, `check_crash_lib_deps`, `check_dynamic_symbols`.
-5. Start the application once: TF-gated displays (footprint, collision monitor) still update, and `rqt --list-plugins` or the rqt menu still shows the helm manager plugin.
-6. CI (`ros:jazzy-ros-core`) green on the backport branch.
+1. Cherry-pick the 7 commits onto `jazzy` (after A and B) and `colcon build --packages-up-to camp`: configure prints "Qt 5", links the same libraries as before (compare `link.txt` of `CCOMAutonomousMissionPlanner`, `camp_map`, `rqt_helm_manager`), no new warning.
+2. `colcon test --packages-select camp`, in particular the GL and mime-data tests (Qt 5 `QVariant::Type` branch of commit 4, the kept `setAutoCompletion` call of commit 5).
+3. `rosdep install` resolves every `package.xml` key on Jazzy and Rolling, including the keys commit 6 adds (`rclcpp`, `qt_gui_cpp`, `std_msgs`, `sensor_msgs`, `geographic_msgs`, `builtin_interfaces`, `grid_map_msgs`, `grid_map_core`, `libboost-dev`, `ament_cmake_gtest`). On Rolling, `grid_map_*` have no rosdep rule: run it with the underlay in `--from-paths`.
+4. Start the application; the helm manager plugin still loads in rqt.
 
 ## Files to Change
 
 | File | Change |
 |------|--------|
-| 14 files with `tf2_ros/*.h` includes | commit 1 |
-| `CMakeLists.txt` | commits 2 and 6 (one include line) |
-| `src/camp/crash_log_path.cpp`, `src/camp/helm_manager/rqt_helm_manager.h`, `src/camp/ros/topic_bridge.h` | commits 3, 4, 5 |
-| `src/camp_map/ros/tf2_ros_compat.h` (new), both `node_thread.cpp`, `test/test_topic_bridge.cpp` | commits 6, 7 |
-| `src/camp/ros/tf_dispatcher.h` | commit 8 |
+| `CMakeLists.txt` | commits 1, 2, 3, 6 |
+| `src/camp_map/map/map_item_mime_data.{h,cpp}`, `test/test_map_model.cpp` | commit 4 |
+| `src/camp/surveypatterndetails.cpp` | commit 5 |
+| `package.xml` | commit 6 |
+| `README.md`, `AGENTS.md`, `.agents/README.md`, `src/camp/main.cpp` (comment) | commit 7 |
 | `.agent/work-plans/issue-248/` | records, separate commits |
 
 ## Prior Art
 
-The tracking issue rolker/unh_marine_autonomy#415 and the ported repositories: `ament_target_dependencies` → `target_link_libraries` with `${msgs_TARGETS}` / `pkg::pkg` (`helm_manager`, `marine_sidescan_mosaic`), classic variables for `grid_map_ros` and `geodesy` (`s57_layer`, `s57_grids`, `marine_sidescan_mosaic`); cause 14's `RequiredInterfaces` detection and explicit `spin_thread` (`mru_transform/src/mru_transform.cpp`), and its subscription-from-the-node test; `__has_include` guards for headers that exist on one distro only (cause 13). Taken as they are. Not taken: a `tf2_ros/version.h` macro (Jazzy floor 0.36.22).
+`marine_colormap_widgets` (read only, `rolling/ui/src/marine_colormap`): the `qt_gui_cpp` selection rule and the ADR-0003 reasoning, taken as is (copied, three lines of rule, not shared: no common CMake package exists). Upstream `rviz`/`rqt` `lyrical` use "Qt 6 if found" with a Qt 5 fallback: rejected (survey: wrong on a Jazzy machine with Qt 6 installed). Versionless `Qt::` targets and the `QT_VERSION` guard form from the survey. Not taken: moving `rqt_helm_manager` to its own package (the survey's alternative; bigger, proposed only if wanted).
 
 ## Serves
 
@@ -94,39 +72,42 @@ Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals docume
 
 ## Design Picture
 
-No change to the design picture. One new header-only file in `camp_map/ros` (ROS side of ADR-0002's boundary).
+No change to the design picture. `camp_map` keeps its ROS-free boundary (ADR-0002); it gains only Qt modules.
 
 ## Principles Self-Check
 
 | Principle | Consideration |
 |---|---|
-| Only what's needed | Each commit is a Rolling build break, except commit 1 (warnings; placed in B by the host); no deprecation clean-up (`spin_some` proposed instead). |
-| Smallest change / no refactoring | Single forms where they exist (commits 1, 2); guards only where no common call exists, each the narrowest test of the change itself. |
-| Code and records separate | 8 code commits, none touching `.agent/`. |
-| A change is tested before it is claimed | Before/after syntax check, Rolling configure, and (scratch Qt 6 swap) a Rolling build and run of the touched tests; Jazzy left as a numbered list. |
+| Only what's needed | Seven commits, each a Qt 6 build break or an unmet declared dependency; the survey's other deprecation warnings (18 sites) are left. |
+| Smallest change / no refactoring | Two `QT_VERSION` guards, only where no common form exists; `Qt5::` -> `Qt::` is mechanical. |
+| Code and records separate | No `.agent/` file in the 7 commits. |
+| A change is tested before it is claimed | Before/after syntax check, Rolling configure/generate, Qt 5 path at configure level; Jazzy listed, not claimed. |
 
 ## ADR Compliance
 
 | ADR | Triggered | How addressed |
 |---|---|---|
-| camp ADR-0001 (TopicBridge and executor contract) | Yes | Bridge and dispatcher keep their constructors, callback groups and QoS; the listener keeps `spin_thread = true`. |
-| camp ADR-0002 (`camp_map` ROS-free) | Yes | New header in `camp_map/ros`, the ROS library; `camp_map` core untouched. |
-| camp #217 crash-library boundary | Yes | `camp_crash` untouched; `crash_log_path.cpp` stays in the executable. |
-| workspace ADR-0013 | Yes | One `## Plan Authored` entry. |
+| camp ADR-0002 (`camp_map` ROS-free) | Yes | `camp_map` links Qt modules only. |
+| camp #217 crash-library boundary | Yes | `camp_crash` stays Qt-free; `check_crash_lib_deps` untouched. |
+| marine_colormap ADR-0003 (follow ROS's Qt) | Yes (the rule is borrowed) | Commit 1. |
+| workspace ADR-0013 | Yes | One `## Plan Authored` entry per revision. |
 
 ## Consequences
 
 | If we change... | Also update... | Included? |
 |---|---|---|
-| Link lines (commit 2) | `ament_export_targets(... HAS_LIBRARY_TARGET)` for `rqt_helm_manager`: unchanged | Checked |
-| `tf2_ros` `.hpp` floor | Jazzy machine list item 1 | Yes |
-| Listener construction | a test of where `/tf` is subscribed | Yes (commit 7) |
+| Qt selection | `marine_colormap_widgets` already follows `qt_gui_cpp`, so camp and it agree by the same rule | Yes (checked) |
+| `QtConcurrent::run` text count | `cmake/check_worker_alt_stacks.cmake` counts it; no change here | Checked |
+| CI (`ros:jazzy-ros-core`, Qt 5) | Rolling job | No: part D |
+| `package.xml` keys | rosdep on both distros | Jazzy list item 3 |
 
 ## Open Questions
 
-- For the owner: commit 7 adds one test (the listener's `/tf` subscription is on camp's node), as mru_transform did for the same cause, because a wrong form compiles silently on Rolling. Veto if the port should add no tests.
-- Proposed issue (not filed): "camp: replace the deprecated free `rclcpp::spin_some` in `test_grid_layer_visibility`" (Rolling deprecation warning; `SingleThreadedExecutor::spin_some`).
+- For the owner: `surveypatterndetails.cpp:28` passes an alignment to `setAutoCompletion` (a bool setter). Commit 5 only guards it. Was `setCurrentIndex` intended? If so, a separate issue (a behaviour change, not for the port).
+- For the owner: Qt 6 floor. The plan sets none (the 5.15 check stays, Qt 6 takes what is found); say if a floor (for example 6.4, Ubuntu 24.04's, from memory, unchecked) is wanted.
+- Not proposed again: the Qt 6 deprecation warnings are tracked in camp#256; the `QList` audit and the `setAutoCompletion` intent are already known to the owner.
+- Left for #256 (not declared in commit 6): none of the directly included packages; only `rosgraph_msgs` is dropped as unused.
 
 ## Estimated Scope
 
-Single pull request to `rolling` (8 code commits plus records), cherry-picked to `jazzy` by the Jazzy machine's agent.
+Single pull request to `rolling` (7 commits plus records), cherry-picked to `jazzy` by the Jazzy machine's agent.
