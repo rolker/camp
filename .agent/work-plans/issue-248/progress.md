@@ -1332,3 +1332,13 @@ The must-fix and all three suggestions from the last review are taken in. One ne
 
 - [ ] Step 6: fold the fix-up commits on the branch (autosquash, or amend with `--force-with-lease`); keep the normal merge commit; no squash merge.
 - [ ] (Suggestion) Build step 1: add `--packages-skip camp`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 15:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the remaining must-fix is a merge-procedure point and the suggestion a one-flag change; both become implement directions rather than a third plan round)
+**After**: plan
+**Decision**: proceed
+
+Directions for implement: (1) CI fixes after the first commit are squashed on the branch (git rebase --autosquash, or amend + push --force-with-lease while unmerged), never by a squash merge; the PR is merged with a merge commit so the CI commit stays separate from the .agent/ records; plan.md is corrected to say so in the records commit. (2) Build step 1 (dependencies, BUILD_TESTING=OFF) adds --packages-skip camp so camp is built once.
