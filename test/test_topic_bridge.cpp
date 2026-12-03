@@ -135,7 +135,7 @@ protected:
     buffer = std::make_shared<tf2_ros::Buffer>(node->get_clock());
     auto timer_iface = tf2_ros_compat::makeCreateTimerROS(node);
     buffer->setCreateTimerInterface(timer_iface);
-    tf_listener = std::make_unique<tf2_ros::TransformListener>(*buffer, node);
+    tf_listener = tf2_ros_compat::makeTransformListener(*buffer, node, true);
     default_cbg = node->create_callback_group(
       rclcpp::CallbackGroupType::MutuallyExclusive);
 
@@ -560,6 +560,34 @@ TEST_F(TopicBridgeTest, tfDispatcherStandaloneDispatchesGatedOnTf)
   ASSERT_TRUE(spy.wait(2000));
   ASSERT_EQ(receiver.point_payloads.size(), 1u);
   EXPECT_DOUBLE_EQ(receiver.point_payloads.front().point.z, 9.0);
+}
+
+// ---------------------------------------------------------------------------
+// TransformListener construction (rolker/unh_marine_autonomy#415 cause 14)
+// ---------------------------------------------------------------------------
+
+// The fixture's listener must subscribe to /tf from the fixture's node, as
+// camp's NodeThread listener does from camp's node. On Rolling, passing the
+// raw node pointer compiles silently and makes the listener create a hidden
+// node of its own; this catches that form.
+TEST_F(TopicBridgeTest, transformListenerSubscribesFromTheNodeItself)
+{
+  const std::string name = node->get_name();
+  const std::string ns = node->get_namespace();
+  std::string seen;
+  // The graph is eventually consistent: poll it with a time limit.
+  const bool found = waitForUntil(10000, [&]()
+  {
+    seen.clear();
+    for (const auto & info : node->get_subscriptions_info_by_topic("/tf"))
+    {
+      seen += " " + info.node_namespace() + "/" + info.node_name();
+      if (info.node_name() == name && info.node_namespace() == ns) return true;
+    }
+    return false;
+  });
+  EXPECT_TRUE(found) << "no /tf subscription on " << (ns == "/" ? "" : ns) << "/" << name
+                     << "; subscribers seen:" << seen;
 }
 
 // ---------------------------------------------------------------------------
