@@ -1075,3 +1075,20 @@ The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versi
 **Decided-by**: host (orchestrator: two small wording suggestions, both valid; fix before the merge question)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab41b10ed59cb4db8, resume 1 of 3)
+
+**PR**: #258 at `7e194c8`
+**Addressed**: Integrated Review at `909ca38` (2026-12-03 13:53 -05:00)
+**Commits**: 48068f8, 7e194c8
+
+### Actions
+- [x] Docs now say the Qt major is the one qt_gui_cpp uses (Qt 5 on Jazzy, Qt 6 on Lyrical, Rolling and later); code-only docs commit 48068f8, in AGENTS.md only that factual line changed — `README.md:26`, `AGENTS.md:46-47`, `.agents/README.md:3-4`
+- [x] Plan Approach row 3 names `Qt${CAMP_QT_MAJOR}::OpenGL`/`SvgWidgets` (59b7bd1), row 4 the member alias `MapItemMimeData::RetrieveDataType` (590c25d); records commit 7e194c8 — `.agent/work-plans/issue-248/plan.md`
+
+### Checks
+- Text-only changes; no build (as directed). Commits ran every pre-commit hook.
