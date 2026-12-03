@@ -997,3 +997,22 @@ Reviewers: static analysis (xmllint, cppcheck, git diff --check), governance, pl
 - [x] (suggestion) `MimeDataType` alias sits at `camp::map` namespace scope with a name that reads like a MIME type; a member alias of `MapItemMimeData` (e.g. `RetrieveDataType`) would be narrower (gemini) — `src/camp_map/map/map_item_mime_data.h:15-19`
 
 Dropped: gemini's setAutoCompletion must-fix (settled: guarded only); gemini's restrict-major regex (same rule as marine_colormap_widgets) and Test-component-under-BUILD_TESTING (pre-existing); gemini's leftover rosgraph_msgs/Qt5 check (grep: none); codex's Qt 6 -> Qt 5 QSettings non-ASCII rollback (speculative, not this part's change). cppcheck's deallocuse at `test/test_map_model.cpp:115` is on an untouched line.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**Branch**: feature/issue-248 at `590c25d`
+**Addressed**: Local Review (Pre-Push) at `662dc27` (2026-12-03 13:43 -05:00)
+**Commits**: 59b7bd1, 2c0212d, 590c25d
+
+### Actions
+- [x] (must-fix) Every Qt link line now uses the versioned `Qt${CAMP_QT_MAJOR}::X` (178 lines; `grep -c 'Qt::'` = 0); the comment by the Qt selection says why (rqt_helm_manager is in export_camp, ADR-0003). Code-only commit 59b7bd1 says it supersedes bbfdd15; the plan's "camp exports nothing" reasoning corrected in 2c0212d — `CMakeLists.txt:47-60`, `CMakeLists.txt:313-316`
+- [x] (suggestion) `camp::map::MimeDataType` -> member alias `MapItemMimeData::RetrieveDataType`, used by the declaration, definition and test_map_model — `src/camp_map/map/map_item_mime_data.h:18-26`
+
+### Checks
+- Scratch copy on Rolling (core install sourced; marine_ais_msgs and marine_colormap(_widgets) built read-only into the scratch install): configure and generate with tests ON, "camp: Qt 6.10.2 (major 6, from qt_gui_cpp)", every versioned target resolved.
+- Built `rqt_helm_manager` and `test_map_model` (-j 4); `test_map_model` offscreen: 7/7 passed.
+- Exported targets file `CMakeFiles/Export/.../export_campExport.cmake`: rqt_helm_manager's INTERFACE_LINK_LIBRARIES ends `Qt6::Core;Qt6::Widgets` (no versionless Qt::).
+- Not built here: the main executable and the other tests (generate resolved their targets); no Qt 5 build. Scratch removed.
