@@ -818,3 +818,11 @@ Asked "Merge camp#257 into `rolling` now?" with: all reviews clean (codex cold r
 **Decision**: revise
 
 Part B merged as PR 257 (`ff3acd5`) into `rolling`; issue 248 stays open (parts C to E). Plan part C: Qt selection in CMake (follow `qt_gui_cpp` as marine_colormap does), versionless `Qt::` targets, per-major components, the `retrieveData` guard (map_item_mime_data), the `surveypatterndetails.cpp:28` Qt 5-only guard, `package.xml` format 3 and the missing entries (qt_gui_cpp, rclcpp, ...; tf2_ros and visualization_msgs were added in part B), and the "Qt5" wording in the docs. Worktree recreated from `origin/rolling` (first attempt took the stale resolved pin `jazzy` and was removed before any commit).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 12:50 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `201bd00`
+
+Revised for part C (parts table kept, B marked merged #257): seven commits - Qt major picked from qt_gui_cpp, versionless Qt:: targets, Qt 6 OpenGL/SvgWidgets modules, retrieveData and setAutoCompletion QT_VERSION guards, package.xml format 3 with rclcpp/rosgraph_msgs/qt_gui_cpp/test deps, Qt5 wording in docs. Verification is per-file syntax checks plus Rolling configure/generate in a scratch copy; the package cannot be built whole here. Open for the owner: intent of the setAutoCompletion call, and whether to set a Qt 6 floor.
