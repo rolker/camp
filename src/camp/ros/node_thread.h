@@ -28,8 +28,10 @@ signals:
 
 private:
   rclcpp::Node::SharedPtr node_;
-  std::unique_ptr<tf2_ros::TransformListener> transform_listener_;
+  // buffer_ before transform_listener_: members are destroyed in reverse,
+  // so the listener and its spin thread stop before the buffer goes.
   std::shared_ptr<tf2_ros::Buffer> buffer_;
+  std::unique_ptr<tf2_ros::TransformListener> transform_listener_;
   std::shared_ptr<RosContext> context_;
 };
 

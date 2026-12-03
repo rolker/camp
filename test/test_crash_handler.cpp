@@ -529,7 +529,7 @@ class ScopedEnv
 TEST(CrashHandler, CrashLogPathDegradesToEmptyRatherThanThrowing)
 {
   // The other documented half of crash_log_path(): with nothing to resolve a
-  // log directory from, rclcpp::get_logging_directory() reports an error rather
+  // log directory from, the rclcpp log-directory call reports an error rather
   // than a path, and this must come back as an empty string — never as an
   // exception escaping into main() before CAMP has a window. Round 1 asked for
   // this branch by name and only the fd == -1 half was covered.

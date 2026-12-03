@@ -12,8 +12,10 @@
 #include <QPointer>
 
 #include <rclcpp/rclcpp.hpp>
-#include <tf2_ros/buffer.h>
-#include <tf2_ros/message_filter.h>
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/message_filter.hpp>
+
+#include "ros/tf2_ros_compat.h"
 
 namespace camp_ros
 {
@@ -58,13 +60,25 @@ public:
   : node_(std::move(node)),
     buffer_(std::move(buffer))
   {
-    filter_ = std::make_shared<tf2_ros::MessageFilter<MsgT>>(
-      *buffer_,
-      target_frame,
-      queue_size,
-      node_->get_node_logging_interface(),
-      node_->get_node_clock_interface(),
-      buffer_timeout);
+    // Rolling's MessageFilter takes the node as NodeInterfaces (logging,
+    // clock), Jazzy's the two interface pointers. Filter depends on MsgT, so
+    // the branch not taken is never instantiated.
+    using Filter = tf2_ros::MessageFilter<MsgT>;
+    if constexpr (tf2_ros_compat::TakesNodeInterfaces<Filter>::value)
+    {
+      filter_ = std::make_shared<Filter>(
+        *buffer_, target_frame, queue_size, *node_, buffer_timeout);
+    }
+    else
+    {
+      filter_ = std::make_shared<Filter>(
+        *buffer_,
+        target_frame,
+        queue_size,
+        node_->get_node_logging_interface(),
+        node_->get_node_clock_interface(),
+        buffer_timeout);
+    }
 
     // The lambda captures everything by value so it is safe for
     // tf2_ros::MessageFilter to hold even if the dispatcher is destroyed

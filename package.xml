@@ -41,6 +41,9 @@
   <!-- <depend>sound_play</depend> -->
   <depend>tf2</depend>
   <depend>tf2_geometry_msgs</depend>
+  <!-- 0.36.13: first release with the tf2_ros/*.hpp headers; matches CMakeLists.txt -->
+  <depend version_gte="0.36.13">tf2_ros</depend>
+  <depend>visualization_msgs</depend>
   <depend>rqt_gui_cpp</depend>
   <depend>rqt_gui</depend>
   <depend>yaml-cpp</depend>
