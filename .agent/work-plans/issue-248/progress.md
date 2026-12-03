@@ -1405,3 +1405,22 @@ Part D code is a6690d3 (.github/workflows/ci.yml). Checked: yamllint clean (acti
 **Decided-by**: host (orchestrator: the must-fix is what keeps this PR's Rolling job red; fix it here as its own code commit, separate from the CI commit, so deadpool can cherry-pick both)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a65b2fc810bca727f, resume 1 of 3)
+
+**PR**: #262 at `e03dd8d`
+**Addressed**: Integrated Review at `c1fa78b` (2026-12-03 16:50 -05:00)
+**Commits**: e03dd8d
+
+### Actions
+- [x] (must-fix, CI rollup) Rolling's hidden `<topic>/_buf_cpu` companions spawned layers recursively and hung the main thread. `GraphThread::run` now drops topic and service names with any `/`-separated part starting with `_` (new `camp::ros::isHiddenName`, as rclpy/rviz_common). Regression tests `LayerDrawClass.HiddenNamesAreRecognised` and `LayerDrawClass.NoLayerForAHiddenName` (no layer for any hidden name after publishing `/demo/hidden_test/_buf_cpu` and `/demo/hidden_test`) — `src/camp_map/ros/graph_thread.cpp`, `src/camp_map/ros/graph_thread.h`, `test/test_layer_draw_class.cpp`
+
+### Checks
+- Scratch build of camp only (BUILD_TESTING=ON) on this host's Rolling against the hosted underlay, core and ui layers (read only); scratch removed afterwards.
+- `taskset -c 0 test_layer_draw_class`: 11 tests passed in 1.4 s. With `isHiddenName` forced to return false (temporary, not committed), the same run hung until the 60 s timeout, so the hang reproduces here and the fix removes it.
+- Full camp suite (`colcon test --packages-select camp`): 573 tests, 0 errors, 0 failures, 28 skipped.
+- pre-commit on the three files passed. Jazzy not built here; the change is plain C++ with no new API. It belongs on the jazzy backport list with the CI commit.
