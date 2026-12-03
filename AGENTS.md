@@ -43,10 +43,10 @@ Robustness is not optional.
 
 ## Review Context — camp
 
-- CAMP is the operator-station GUI (Qt5 + rclcpp) for planning and
-  monitoring autonomous marine-vehicle missions. It is the operator's
-  window on a live boat: silently stale displays or dropped mission
-  commands are safety problems, not cosmetic ones.
+- CAMP is the operator-station GUI (Qt + rclcpp; Qt 5 on Jazzy, Qt 6 on
+  Rolling) for planning and monitoring autonomous marine-vehicle missions.
+  It is the operator's window on a live boat: silently stale displays or
+  dropped mission commands are safety problems, not cosmetic ones.
 - One package, three targets: the deployed `CCOMAutonomousMissionPlanner`
   executable (`src/camp/`) plus the `camp_map` / `camp_map_ros` shared
   libraries (`src/camp_map/`). The old `camp2` executable is retired.
