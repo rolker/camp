@@ -591,8 +591,8 @@ Part B published to `rolling` as "Part of #248". The two codex suggestions (conf
 No check ran on the head: camp's CI has no `rolling` trigger yet (part D). Both open suggestions re-checked against the code at `f9b1bf1`; both stand, neither is a must-fix.
 
 ### Findings
-- [ ] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `find_package(tf2_ros REQUIRED)` carries no version, so a Jazzy install older than 0.36.13 fails at the first `tf2_ros/*.hpp` include instead of at configure time. Fix: `find_package(tf2_ros 0.36.13 REQUIRED)`; tf2_ros's `tf2_rosConfig-version.cmake` accepts any newer version (checked in /opt/ros/rolling, 0.46.5), so Rolling and Lyrical still configure. — `CMakeLists.txt`
-- [ ] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `transformListenerSubscribesFromTheNodeItself` checks the fixture's listener (`test/test_topic_bridge.cpp:138`), not either `NodeThread`; both `node_thread.cpp` call `tf2_ros_compat::makeTransformListener(*buffer_, node_, true)` today, so they are correct, but a later direct `node_.get()` there would compile on Rolling and pass this test. Fix: construct a `NodeThread` (or the camp_map one) in a test and assert the same /tf subscription on its node, or record the gap in the test comment. — `test/test_topic_bridge.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp`
+- [x] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `find_package(tf2_ros REQUIRED)` carries no version, so a Jazzy install older than 0.36.13 fails at the first `tf2_ros/*.hpp` include instead of at configure time. Fix: `find_package(tf2_ros 0.36.13 REQUIRED)`; tf2_ros's `tf2_rosConfig-version.cmake` accepts any newer version (checked in /opt/ros/rolling, 0.46.5), so Rolling and Lyrical still configure. — `CMakeLists.txt`
+- [x] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `transformListenerSubscribesFromTheNodeItself` checks the fixture's listener (`test/test_topic_bridge.cpp:138`), not either `NodeThread`; both `node_thread.cpp` call `tf2_ros_compat::makeTransformListener(*buffer_, node_, true)` today, so they are correct, but a later direct `node_.get()` there would compile on Rolling and pass this test. Fix: construct a `NodeThread` (or the camp_map one) in a test and assert the same /tf subscription on its node, or record the gap in the test comment. — `test/test_topic_bridge.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp`
 
 ### False positives
 
@@ -605,3 +605,22 @@ No check ran on the head: camp's CI has no `rolling` trigger yet (part D). Both 
 **Decision**: address
 
 Fix both open suggestions of the Integrated Review: (1) find_package(tf2_ros 0.36.13 REQUIRED) in CMakeLists.txt; (2) a test that builds a NodeThread and checks its own node subscribes to /tf (or, if a NodeThread cannot be built in the test without large scaffolding, a narrower test or a stated gap in the test comment, with the reason).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 12:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #257 at `be200a1`
+**Addressed**: Integrated Review at `f9b1bf1` (2026-12-03 12:15 -05:00)
+**Commits**: `32b2f76`, `be200a1`
+
+### Actions
+- [x] `find_package(tf2_ros 0.36.13 REQUIRED)`, with a comment naming why 0.36.13 (first Jazzy release with the `tf2_ros/*.hpp` headers); the config-version file in /opt/ros/rolling (0.46.5) accepts any lower requested version, so Rolling and Lyrical still configure — `CMakeLists.txt:33` (`32b2f76`)
+- [x] New `test_node_thread` executable (`test/test_node_thread.cpp`, CMake block after `test_topic_bridge`): runs the real `camp_ros::NodeThread::start()` (camp's, `src/camp/ros/node_thread.cpp`) on a thread, takes the node from `started()` through a direct connection, asserts a /tf subscription on that node, then `rclcpp::shutdown()` stops the executor and the test checks `shuttingDown()` fired. Its own executable because stopping NodeThread needs `rclcpp::shutdown()`, which would end later tests in `test_topic_bridge`. The fixture test's comment now says it covers the fixture only and points here. camp_map's NodeThread is not covered (same `makeTransformListener` call; it lives in `camp_map_ros`, whose dependencies cannot build here) — `test/test_node_thread.cpp`, `test/test_topic_bridge.cpp:567`, `CMakeLists.txt` (`be200a1`)
+
+### Checks
+- `g++ -fsyntax-only -std=c++20 -fPIC -Wall -Wextra -Wpedantic` against /opt/ros/rolling headers and Qt 5, with the test target's include dirs: `test/test_node_thread.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp/ros/ros_context.cpp` all clean.
+- Built and ran the new test outside the package with a throwaway CMake project in the session scratchpad (rclcpp, `tf2_ros 0.36.13` find, Qt5 Core, GTest, AUTOMOC, camp_crash from source), Rolling, `ROS_DOMAIN_ID=77`: `[  PASSED  ] 1 test` (35 ms). Mutation check: with the listener built as `TransformListener(*buffer_, node_.get())` in a scratch copy of node_thread.cpp, it fails with `no /tf subscription on /camp; subscribers seen: //transform_listener_impl_...`. Scratch removed.
+- Not compiled: the camp package itself and its CMakeLists.txt as a whole (marine_ais_msgs, marine_colormap, sound_play missing here); `test_topic_bridge.cpp` changed in a comment only. Jazzy not built here; the test uses only APIs the existing fixture test already uses on Jazzy (`get_subscriptions_info_by_topic`) and NodeThread's unchanged signals.
+- Pre-commit hooks ran on both commits (no skips). Both fix commits touch code only, for cherry-pick to `jazzy`.
