@@ -1196,3 +1196,13 @@ The Integrated Review at `3c0ac33` left one finding, the exported dependencies. 
 - For the owner: on Qt 6, `QNetworkAccessManager` follows redirects by default (`NoLessSafeRedirectPolicy`), where Qt 5 did not. `CachedFileLoader::load` sets no policy (`src/camp_map/util/cached_file_loader.cpp:79`). A tile or capabilities server can now redirect camp on Rolling, and the result is cached under the original key. This is ordinary semantics for a followed redirect, not a correctness bug in this diff; for now the Qt 6 default is kept.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 14:09 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Owner answered "Merge (Recommended)" for camp#258 into rolling. camp has no CI on rolling; merged with --no-wait under the owner's port rule (2026-12-01). Host decisions listed for veto and not vetoed: no Qt 6 floor; setAutoCompletion guarded on Qt 5 only; Qt 6 default redirect policy kept.
