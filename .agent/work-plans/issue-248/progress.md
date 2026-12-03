@@ -1278,3 +1278,12 @@ The approach is sound and matches the models. The 17-package closure is confirme
 **Decision**: revise
 
 The owner's answer on the Rolling job, asked "What should camp's CI do on Rolling?": "Build only nav2_msgs (Recommended)" — the Rolling job clones navigation2 main and builds only nav2_msgs and nav2_common.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 16:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a5cb15cd61231873d, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `37e303f`
+
+Plan 303f3df findings taken in: the Jazzy job runs on PRs to rolling and a red run there is read as a Jazzy break or missing sibling API; the Rolling test step does not source install/setup.bash; the nav2_msgs/nav2_common exception goes in the header comment with the echoed closure as drift guard; CI fixes are fix-up commits squash-merged into one; third-party tests are not built (two-step build, BUILD_TESTING=ON for camp only). The resolved navigation2 open question is dropped.
