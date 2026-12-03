@@ -21,7 +21,7 @@ QStringList MapItemMimeData::formats() const
   return ret;
 }
 
-QVariant MapItemMimeData::retrieveData(const QString& mimeType, MimeDataType type) const
+QVariant MapItemMimeData::retrieveData(const QString& mimeType, RetrieveDataType type) const
 {
   if(mimeType == MapItem::MimeType)
   {
