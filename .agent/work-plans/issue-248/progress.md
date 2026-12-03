@@ -709,3 +709,24 @@ Rejected cross-model findings: gemini's claim that the global `__node` remap cou
 
 ### Findings
 - [ ] (suggestion, codex; already there before this PR, so a follow-up rather than part B) `transform_listener_` is declared before `buffer_` in both `node_thread.h`, so the buffer is destroyed before the listener joins its own spin thread. A TF callback still running at teardown could touch a freed Buffer. Other `shared_ptr` owners and the earlier `rclcpp::shutdown` make it unlikely in practice. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #257 at `f81ae51`
+**Sources**: 1 (Local Review @ `f81ae51`, exact; the local record commit `9a8ec8b` on top is bookkeeping only); GitHub: 0 reviews, 0 comments, 0 check-runs
+**Cross-source confirmations**: 0
+**CI**: none
+
+Both findings of the previous Integrated Review (@ `6fadeae`) were fixed in `5312195` and `00b365e` and closed by the Implementation entry; the Local Review (Pre-Push) @ `1d21e36` and Local Review @ `6fadeae` are stale and already ruled on. No CI ran: camp has no `rolling` trigger until part D. No must-fix is open.
+
+The one open suggestion is valid on its merits: members are destroyed in reverse declaration order, so `buffer_` (declared after `transform_listener_`) is released first. In practice the `Buffer` usually outlives the listener, because `started()` hands `buffer_` to other `shared_ptr` owners and `rclcpp::shutdown` runs earlier. It is pre-existing: neither `node_thread.h` is in this PR's diff (last changed in `675c6f1`), and this PR's `makeTransformListener(*buffer_, node_, true)` keeps the old spin-thread default. It is outside part B's scope (ROS API changes for Rolling). It stays open here and is not fixed in part B; whether to open a follow-up issue is the owner's decision.
+
+### Findings
+- [ ] (suggestion, Local Review @ `f81ae51`, codex; pre-existing, out of part B scope, follow-up issue is the owner's call) `transform_listener_` is declared before `buffer_`, so the buffer is destroyed before the listener stops its spin thread; a TF callback running at teardown could touch a freed `Buffer`. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
+
+### False positives
+None.
