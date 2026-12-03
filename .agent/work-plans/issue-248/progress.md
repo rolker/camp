@@ -1287,3 +1287,48 @@ The owner's answer on the Rolling job, asked "What should camp's CI do on Rollin
 **Plan**: `.agent/work-plans/issue-248/plan.md` at `37e303f`
 
 Plan 303f3df findings taken in: the Jazzy job runs on PRs to rolling and a red run there is read as a Jazzy break or missing sibling API; the Rolling test step does not source install/setup.bash; the nav2_msgs/nav2_common exception goes in the header comment with the echoed closure as drift guard; CI fixes are fix-up commits squash-merged into one; third-party tests are not built (two-step build, BUILD_TESTING=ON for camp only). The resolved navigation2 open question is dropped.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 15:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+**Dispatch**: resumed (agent a17516c552b8dcbba, resume 1 of 3)
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `37e303f` (part D; Plan Authored `81ca7d9`); re-review of the diff since the Plan Review in `303f3df`
+**Branch**: `feature/issue-248`
+
+The owner's decisions still stand as settled: part D goes ahead, and "Build only nav2_msgs (Recommended)". The open question on navigation2 is now removed from the plan.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | The new step 6 squash-merges the PR (finding 1). |
+| Issue alignment | Good | Unchanged. |
+| File targeting | Good | Unchanged. |
+| Consequences | Good | The PR body note now also mentions the Jazzy job. |
+| Principle alignment | Needs work | The earlier must-fix is fixed. The squash merge breaks the rule that code and records stay in separate commits (finding 1). |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | Good | The test step sources only `/opt/ros/rolling`, as the models do. Third-party tests are no longer built. |
+
+The earlier findings, checked against the revision:
+- Must-fix 1 (the Jazzy job runs on the PR to `rolling`): **taken in**. Step 5 and the Verification section now say the Jazzy job runs on that PR and how to read a red run there.
+- Suggestion 2 (whether the test step sources `install/setup.bash`): **taken in**. It does not, as in the models; the Jazzy job keeps sourcing it.
+- Suggestion 3 (header comment for the nav2 exception, and a guard against drift): **taken in**. The step echoes the closure paths, and the header names the owner's exception.
+- Suggestion 4 (one commit for CI fixes, and BUILD_TESTING): **taken in, but the way the fixes become one commit is wrong** (finding 1). BUILD_TESTING is handled by a two-step build.
+
+### Findings
+
+1. **[Principle alignment, must-fix]** Step 6 squash-merges the PR. That folds the `.agent/` record commits into the CI commit, which breaks the rule that code and records stay in separate commits, and deadpool's cherry-pick depends on that rule. Camp PRs are merged with a merge commit by `merge_pr.sh`. My earlier suggestion offered "a squash merge" as one option; that was wrong, and this entry withdraws it. The fix-up commits should be folded on the branch instead: `git rebase -i --autosquash` (run non-interactively with `GIT_SEQUENCE_EDITOR=:`) before publishing, or amend and push with `--force-with-lease` while the PR is unmerged. The PR is then merged as usual, with a merge commit, and the CI change is one commit on `rolling`.
+2. **[ROS conventions, suggestion]** Build step 1 is `--packages-up-to camp` with BUILD_TESTING OFF, which builds camp too. Step 2 then reconfigures and rebuilds camp with BUILD_TESTING ON, so camp, the largest package here, is built twice. Add `--packages-skip camp` to step 1, so that it builds only the dependencies.
+
+### Summary
+
+The must-fix and all three suggestions from the last review are taken in. One new must-fix: the squash merge in step 6 would merge the records into the CI commit. Squash the fix-ups on the branch and merge with a merge commit. After that change the plan is ready.
+
+### Recommended Actions
+
+- [ ] Step 6: fold the fix-up commits on the branch (autosquash, or amend with `--force-with-lease`); keep the normal merge commit; no squash merge.
+- [ ] (Suggestion) Build step 1: add `--packages-skip camp`.
