@@ -129,7 +129,7 @@ VectorLayer::VectorLayer(map::MapItem* parentItem, const QString& filename, int 
   }
   connect(&future_watcher_, &QFutureWatcher<LoadResult>::finished, this, &VectorLayer::loadFinished);
   setStatus("(loading...)");
-  future_watcher_.setFuture(QtConcurrent::run(this, &VectorLayer::loadVectorFile, filename));
+  future_watcher_.setFuture(QtConcurrent::run([this, filename]() { return loadVectorFile(filename); }));
 }
 
 VectorLayer::~VectorLayer()
@@ -231,6 +231,7 @@ void VectorLayer::loadFinished()
   struct FutureRelease
   {
     QFutureWatcher<LoadResult>& watcher;
+    explicit FutureRelease(QFutureWatcher<LoadResult>& w) : watcher(w) {}
     ~FutureRelease() { watcher.setFuture(QFuture<LoadResult>()); }
     FutureRelease(const FutureRelease&) = delete;
     FutureRelease& operator=(const FutureRelease&) = delete;
