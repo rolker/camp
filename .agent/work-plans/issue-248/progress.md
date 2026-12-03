@@ -412,3 +412,135 @@ Ready. Each of the 8 commits picks today's exact call on Jazzy. This was checked
 **Decision**: proceed
 
 Plan `728a723`, Plan Review `7e77c14` (ready). Corrections: (1) reword `test/test_crash_handler.cpp:532` in commit 3; (2) in commit 2, add `find_package(tf2 REQUIRED)` and move `find_package(visualization_msgs REQUIRED)` out of the tests-only block, so a missing package stops configure as the old macro did (code, not a commit-message note: the old behaviour was a hard stop); (4) the Jazzy list compares compile include flags as well as link lines; (5) the new listener test waits for the ROS graph with a time limit. Finding 3 (longer link line from `grid_map_ros`) is information only. The new test in commit 7 stays (host decision, recorded earlier).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 09:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `ff119b1`
+
+Part B of #248: the ROS API changes Rolling needs, each written so it also builds on Jazzy. These are the plan's 8 code commits (`728a723`), in the plan's order, one fix each. The Checkpoint's corrections are in commits 2, 3 and 7. No `.agent/` file is in a code commit. This entry is the only record commit.
+
+### Commits
+
+| # | Hash | Subject |
+|---|---|---|
+| 1 | `12955f3` | Include the tf2_ros headers by their .hpp names |
+| 2 | `d5ead85` | Link the ROS dependencies with target_link_libraries |
+| 3 | `a4c1801` | crash_log_path: use Rolling's log-directory function |
+| 4 | `52c719c` | rqt_helm_manager: include plugin.hpp on Rolling |
+| 5 | `8dd4f95` | topic_bridge: pass rclcpp::QoS to subscribe on Rolling |
+| 6 | `3e54909` | tf2_ros_compat.h: build CreateTimerROS from node interfaces |
+| 7 | `21709cb` | Construct the TransformListener on the node itself on both distros |
+| 8 | `ff119b1` | tf_dispatcher: build the MessageFilter from node interfaces on Rolling |
+
+What each commit does:
+1. Renames 19 includes in 14 files to the `.hpp` form: `buffer` (12), `transform_listener` (3), `create_timer_ros` (3), `message_filter` (1). There is no guard. This raises the Jazzy floor to `tf2_ros` 0.36.13.
+2. Replaces the 24 `ament_target_dependencies` calls with plain-signature `target_link_libraries`:
+   - message packages link `${pkg_TARGETS}`;
+   - library packages link `pkg::pkg`;
+   - `grid_map_ros` has no CMake target, so its 6 users get `target_include_directories(T PUBLIC ${grid_map_ros_INCLUDE_DIRS})` and `${grid_map_ros_LIBRARIES}`.
+
+   Correction 2 is in this commit: `find_package(tf2 REQUIRED)` is added, and `find_package(visualization_msgs REQUIRED)` moves from the tests-only block to the top. The comment above `camp_map_ros`'s link line no longer names the macro.
+3. Guards `crash_log_path.cpp` with `__has_include("rclcpp/log_directory.hpp")`: Rolling calls `get_log_directory()`, and the `#else` branch keeps today's include and `get_logging_directory()`. Correction 1 is in this commit: `test_crash_handler.cpp:532` now says "the rclcpp log-directory call".
+4. Guards the `rqt_helm_manager.h` include with `__has_include(<rqt_gui_cpp/plugin.hpp>)`, falling back to `plugin.h`.
+5. In `topic_bridge.h`, an `if constexpr (requires { subscriber_.subscribe(node_, topic, qos, options); })` picks the `rclcpp::QoS` call. The `else` branch is today's `get_rmw_qos_profile()` call.
+6. Adds a new header, `src/camp_map/ros/tf2_ros_compat.h`. It holds:
+   - the trait `TakesNodeInterfaces<T>`, which tests `std::void_t<typename T::RequiredInterfaces>`;
+   - `makeCreateTimerROS(node)`, a template so that both branches are dependent.
+
+   The 3 call sites use it. `test_topic_bridge` gets `src/camp_map` on its include path.
+7. Adds `makeTransformListener(buffer, node, spin_thread)` to the same header. On Rolling it calls `(buffer, *node, spin_thread)`, on Jazzy `(buffer, node, spin_thread)`. It returns `unique_ptr`, so the members keep their types. The 3 sites pass `spin_thread = true`. Correction 4 is in this commit: the new test `TopicBridgeTest.transformListenerSubscribesFromTheNodeItself` polls `get_subscriptions_info_by_topic("/tf")` through the file's `waitForUntil` with a 10 s limit, and expects a subscription from the fixture's node.
+8. In `tf_dispatcher.h`, `if constexpr (tf2_ros_compat::TakesNodeInterfaces<Filter>::value)` builds the filter with `(*buffer_, frame, queue, *node_, timeout)`. The `else` branch is today's call with the logging and clock interfaces.
+
+The branch changes 19 files (18 modified, 1 new; 380 lines added, 232 removed). The plan listed 18: the extra file is `test/test_crash_handler.cpp`, from correction 1.
+
+### Before/after: per-file `g++ -fsyntax-only` over 180 `.cpp` files
+
+The script was rebuilt in the scratchpad from part A's method:
+- `-std=gnu++NN -fsyntax-only -fPIC`;
+- Rolling includes;
+- `marine_ais_msgs`, `marine_colormap` and `marine_colormap_widgets` built into the scratchpad;
+- `uic` and `moc` regenerated into a fresh output directory on every run;
+- `xargs -P 4`.
+
+Before is `4fd89ca`. After is `ff119b1`, run from a `git archive` of each commit.
+
+| Configuration | Pass at `4fd89ca` | Pass at `ff119b1` | Newly failing | Still failing | `tf2_ros` `#warning` |
+|---|---|---|---|---|---|
+| Qt 5.15, C++20 | 173 / 180 | **180 / 180** | none | none | 102 → 0 |
+| Qt 6.10, C++20 | 169 / 180 | 176 / 180 | none | 4, all part C: `map_item_mime_data`, `map`, `layer_list`, `surveypatterndetails` | 102 → 0 |
+| Qt 5.15, C++17 | 170 / 180 | 173 / 180 | none | 7: Rolling's `message_filters` and `class_loader` headers need C++20, and commit 5 uses `requires`. This is not a target configuration; it is kept for comparison with part A. | 102 → 0 |
+
+Both C++20 configurations now pass these 7 files: `crash_log_path`, `rqt_helm_manager`, both `node_thread`, `collision_monitor`, `footprint` and `test_topic_bridge`. These are the plan's numbers exactly.
+
+**Per commit:** the full 180-file run in all three configurations, before = the parent commit. No commit made a file fail that passed before.
+
+| Commit | Change in the two C++20 configurations |
+|---|---|
+| 1 | No pass/fail change. The `tf2_ros` `#warning` count drops from 102 to 0 in each configuration. |
+| 2 | CMake only; checked by the configure runs below. |
+| 3 | `crash_log_path` now passes, in all three configurations. |
+| 4 | `rqt_helm_manager` now passes. |
+| 5 | No file passes yet: its files still fail on later sites. The `subscribe`/`rmw_qos` error in `collision_monitor.cpp` goes from 1 to 0. |
+| 6 | No file passes yet. `node_thread.cpp` drops from 6 errors to 4, and its `CreateTimerROS` errors are gone. |
+| 7 | Both `node_thread` files now pass, in all three configurations. |
+| 8 | `collision_monitor`, `footprint` and `test_topic_bridge` now pass. |
+
+### Other checks
+
+- **The Jazzy branches, against Jazzy headers.** I fetched the headers of geometry2 tag `0.36.23` and message_filters tag `4.11.18` into the scratchpad and put them before Rolling's include directories (rclcpp is still Rolling's). Five files compile against them on the finished branch: both `node_thread.cpp`, `test_topic_bridge.cpp`, `collision_monitor.cpp` and `footprint.cpp`.
+- **Which branch is selected.** A probe with `static_assert`s shows that the trait (`CreateTimerROS`, `TransformListener`, `MessageFilter<PointStamped>`) and the `subscribe` `requires` are false with the Jazzy headers and true with Rolling's.
+- **Not checked this way:** commits 3 and 4. Jazzy's rclcpp and rqt_gui_cpp headers were not mixed in, and their `#else` branches are today's unchanged lines.
+- **CMake configure on Rolling** (CMake 4.2.3), at `ff119b1`, with tests ON and with tests OFF:
+  - Configure completes with no stand-in. At `4fd89ca` it stops at `CMakeLists.txt:206` with "Unknown CMake command `ament_target_dependencies`".
+  - Generate fails only on the two Qt 5/Qt 6 mix errors (`INTERFACE_QT_MAJOR_VERSION` for `rqt_helm_manager` and `camp_map`). Those are part C.
+  - The only warning is CMP0167 (FindBoost), which comes from `filters`' export file, not from camp.
+- **Throwaway Qt 6 build** (scratchpad copy of `ff119b1` with `Qt5` changed to `Qt6` in `CMakeLists.txt`; that is part C's job and is not proposed here):
+  - It configures and generates with no error with tests ON and with tests OFF.
+  - With tests OFF, the executable's `link.txt` names every package except `tf2_geometry_msgs`. That package is an INTERFACE (header-only) target on Rolling, so it appears in `flags.make` and not in the link line.
+  - `make -j4 test_topic_bridge test_crash_handler` built with 0 warnings under `-Wall -Wextra -Wpedantic`.
+  - Run with `QT_QPA_PLATFORM=offscreen`, localhost discovery, the default RMW and `ROS_DOMAIN_ID` 87: `test_topic_bridge` passed 14/14 (the new test included; 5 repeats of the whole suite passed, and 20 repeats of the new test passed). `test_crash_handler` passed 12/12.
+- **Mutation check of the new test:** I changed the Rolling branch of `makeTransformListener` to `node.get()`, the form that compiles silently and is wrong. The test failed: "no /tf subscription on /camp_topic_bridge_test_0", after the 10 s limit. With the original restored it passed in 15 ms. This was done in the scratch copy only.
+- `cmake -DSOURCE_DIR=. -P cmake/check_worker_alt_stacks.cmake`: "OK — 8 file(s) starting worker threads, all guarded".
+- `git diff --check 4fd89ca ff119b1`: clean.
+
+**Not built or run:**
+- Nothing was built on Jazzy, and no Jazzy compiler (GCC 13) or CMake (3.28) was used.
+- Nothing on the branch itself was built: the build above is a scratch Qt 6 copy, a stand-in for part C. It is not a claim about part C.
+- Only `test_topic_bridge` and `test_crash_handler` were built and run. The executable, `camp_map`, `camp_map_ros`, `rqt_helm_manager` and the other tests were not built.
+- The application was not started.
+- `pre-commit` hooks did not run: none are installed in the clone.
+
+### Left for the Jazzy machine (list for the pull request body)
+
+1. Check that `ros-jazzy-tf2-ros` is 0.36.13 or later (Jazzy releases 0.36.23). Commit 1 does not build against older releases.
+2. Cherry-pick the 8 code commits onto `jazzy`, after part A's backport, and run `colcon build --packages-up-to camp`. This is the real compile of every `#else`/Jazzy branch:
+   - `get_logging_directory`;
+   - `plugin.h`;
+   - the `rmw_qos_profile_t` subscribe;
+   - the two-pointer `CreateTimerROS`;
+   - the pointer `TransformListener`;
+   - the interface-pointer `MessageFilter`.
+
+   It also shows that the trait picks them: Jazzy declares no `RequiredInterfaces`, and a wrong pick would not compile.
+3. Before and after the cherry-pick, compare for `CCOMAutonomousMissionPlanner` and `camp_map_ros`:
+   - the libraries on the link lines (`build/camp/CMakeFiles/<target>.dir/link.txt`); the expected result is the same set, order aside;
+   - the compile include flags (`flags.make`, or `compile_commands.json`, which `build.sh` exports). The macro added the targets' include directories as `PRIVATE`, in ament order, and that is gone. The set should be the same, but the order may change.
+
+   Also check that configure and generate give no new warning or error.
+4. Run `colcon test --packages-select camp`: all tests, in particular:
+   - `test_topic_bridge`, including the new `transformListenerSubscribesFromTheNodeItself`, which polls the ROS graph for up to 10 s (watch it under Jazzy's default RMW);
+   - `test_crash_handler` (`crash_log_path`);
+   - `test_transform_cache`;
+   - `check_crash_lib_deps`;
+   - `check_dynamic_symbols`.
+5. Start the application once. The TF-gated displays (footprint, collision monitor) should still update, and `rqt --list-plugins` or the rqt menu should still show the helm manager plugin.
+6. Check that CI (`ros:jazzy-ros-core`) is green on the backport branch.
+
+### Proposed issues (not filed)
+
+1. **camp: replace the deprecated free `rclcpp::spin_some` in `test_grid_layer_visibility`** (`test/test_grid_layer_visibility.cpp:106,466`). It is a Rolling deprecation warning; use `SingleThreadedExecutor::spin_some`. This one comes from the plan.
+2. **camp: `ament_export_targets(export_camp HAS_LIBRARY_TARGET)` has no `ament_export_dependencies`.** The exported `rqt_helm_manager` target names `rclcpp::rclcpp`, `tf2_ros::tf2_ros`, `rqt_gui_cpp::rqt_gui_cpp` and `marine_interfaces` targets. A downstream `find_package(camp)` would not find those packages for itself. This was already true before this branch (the macro linked the same targets). No package uses camp's export today, so the gap has no effect yet.
+
+Nothing else differed from the plan, apart from the Checkpoint's four corrections, which are in.
