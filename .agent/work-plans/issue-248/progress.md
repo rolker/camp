@@ -726,7 +726,7 @@ Both findings of the previous Integrated Review (@ `6fadeae`) were fixed in `531
 The one open suggestion is valid on its merits: members are destroyed in reverse declaration order, so `buffer_` (declared after `transform_listener_`) is released first. In practice the `Buffer` usually outlives the listener, because `started()` hands `buffer_` to other `shared_ptr` owners and `rclcpp::shutdown` runs earlier. It is pre-existing: neither `node_thread.h` is in this PR's diff (last changed in `675c6f1`), and this PR's `makeTransformListener(*buffer_, node_, true)` keeps the old spin-thread default. It is outside part B's scope (ROS API changes for Rolling). It stays open here and is not fixed in part B; whether to open a follow-up issue is the owner's decision.
 
 ### Findings
-- [ ] (suggestion, Local Review @ `f81ae51`, codex; pre-existing, out of part B scope, follow-up issue is the owner's call) `transform_listener_` is declared before `buffer_`, so the buffer is destroyed before the listener stops its spin thread; a TF callback running at teardown could touch a freed `Buffer`. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
+- [x] (suggestion, Local Review @ `f81ae51`, codex; pre-existing, out of part B scope, follow-up issue is the owner's call) `transform_listener_` is declared before `buffer_`, so the buffer is destroyed before the listener stops its spin thread; a TF callback running at teardown could touch a freed `Buffer`. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
 
 ### False positives
 None.
@@ -740,3 +740,25 @@ None.
 **Decision**: address
 
 Swap the declarations of `buffer_` and `transform_listener_` in src/camp/ros/node_thread.h and src/camp_map/ros/node_thread.h so the listener (and its spin thread) is destroyed before the buffer. One code-only commit, valid on Jazzy.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 12:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a4a93d350469ff4a8, resume 2 of 3)
+
+**PR**: #257 at `05253da`
+**Addressed**: Integrated Review at `f81ae51` (2026-12-03 12:32 -05:00)
+**Commits**: `05253da`
+
+### Actions
+- [x] Declared `buffer_` before `transform_listener_` in both NodeThread headers, with a comment saying why. The listener and its spin thread are now destroyed before the buffer. Neither `NodeThread::NodeThread()` has a member-initializer list, so nothing depended on the old order — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30` (`05253da`)
+
+### Checks
+- `g++ -fsyntax-only -std=c++20 -fPIC -Wall -Wextra -Wpedantic -Wreorder` against the Rolling and Qt 5 headers: `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp` and `test/test_node_thread.cpp` all clean, with no warnings.
+- Built `test_node_thread` again with a throwaway CMake project in the scratchpad (`-Wall -Wextra -Wpedantic`: no warnings), on Rolling with `ROS_DOMAIN_ID=79`:
+  - The real `node_thread.cpp` passes in each of 3 runs, which includes the new teardown order.
+  - The `node_.get()` scratch copy still fails (`subscribers seen: //transform_listener_impl_...`).
+  - The scratch project is removed.
+- Not compiled: the camp package and its full CMakeLists.txt (marine_ais_msgs, marine_colormap and sound_play are missing here); camp_map's NodeThread is checked for syntax only. No Jazzy build here.
+- Every pre-commit hook ran. The commit is code only, for cherry-pick to `jazzy`.
