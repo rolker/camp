@@ -1439,3 +1439,22 @@ The hidden-name rule matches rclpy's `topic_or_service_is_hidden` exactly (`any(
 
 ### Findings
 - [x] (must-fix) Three other discovery paths call `get_topic_names_and_types()` directly on a 1 s timer and match by type plus name substring, so on Rolling each also subscribes to the hidden `_buf_cpu` companion, whose subscription makes the next level: one more subscription per second, without bound, and duplicate messages. Apply `isHiddenName` there too (nav_source matches an exact name and is safe) — `src/camp/ais/ais_manager.cpp:22`, `src/camp/footprint/footprint_manager.cpp:20`, `src/camp/collision_monitor/collision_monitor_manager.cpp:45`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 17:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a65b2fc810bca727f, resume 2 of 3)
+
+**PR**: #262 at `ef0d287`
+**Addressed**: Local Review at `7e54910` (2026-12-03 16:59 -05:00)
+**Commits**: ef0d287 (the discovery commit e03dd8d with this fix folded in by `git rebase --autosquash origin/rolling`; record commits kept, rewritten SHAs; the host force-pushes with lease)
+
+### Actions
+- [x] (must-fix) AISManager, FootprintManager and CollisionMonitorManager now skip names for which `camp::ros::isHiddenName` is true, before any type or name match. A grep found one more `get_topic_names_and_types` call, `src/camp/nav_source.cpp:32`, which matches an exact configured name and is left unchanged. The only `get_service_names_and_types` call is GraphThread's, which was already filtered. New regression test `test_ais_manager_discovery` (`AISManagerDiscovery.HiddenTopicIsNotSubscribed`): it publishes AISContact on `/ais_discovery_test/_hidden` and on a visible topic, runs the scan slot, and checks that the visible topic is subscribed and the hidden one is not. The Footprint and CollisionMonitor managers have no test seam short of their Footprint/CollisionMonitor render classes and were not given tests — `src/camp/ais/ais_manager.cpp:22`, `src/camp/footprint/footprint_manager.cpp:20`, `src/camp/collision_monitor/collision_monitor_manager.cpp:45`
+
+### Checks
+- Scratch build of camp only on this host's Rolling against the hosted core and ui layers (read only); scratch removed.
+- `taskset -c 0`: test_ais_manager_discovery 1/1 and test_layer_draw_class 11/11 passed. With the AISManager check disabled (temporary, not committed), the new test failed: count_subscribers on the hidden topic was 1, expected 0.
+- Full camp suite under `taskset -c 0 colcon test`: 575 tests, 0 errors, 0 failures, 28 skipped.
+- pre-commit on the changed files passed, cmake-lint included. After the rebase the tree is identical to the pre-rebase tree.
