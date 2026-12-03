@@ -1067,3 +1067,11 @@ The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versi
 - Already in the PR body's "Open for the owner", not action items here: no Qt 6 version floor (host decision, owner may veto); the intent of `setAutoCompletion` (only guarded here); the pre-existing survey-pattern alignment combo box defect (never set from the pattern; not from this PR).
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:54 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two small wording suggestions, both valid; fix before the merge question)
+**After**: findings
+**Decision**: address
