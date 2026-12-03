@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <memory>
 
 #include <QApplication>
 #include <QAbstractItemModelTester>
@@ -25,10 +26,13 @@
 #include "map/layer.h"
 #include "map/layer_list.h"
 #include "map/map_item.h"
+#include "map/map_item_mime_data.h"
 
 using camp::map::Layer;
 using camp::map::Map;
 using camp::map::MapItem;
+using camp::map::MapItemMimeData;
+using camp::map::MimeDataType;
 
 namespace
 {
@@ -269,6 +273,30 @@ TEST(MapModel, DropReordersToTargetRow)
     EXPECT_EQ(trap.messages(), 0)
         << "model-protocol warning on drop " << c.who << " @ row " << c.row;
   }
+}
+
+// [#248] MapItemMimeData overrides QMimeData::retrieveData, whose type
+// argument changed from QVariant::Type (Qt 5) to QMetaType (Qt 6). camp never
+// calls it directly, but Qt does: QMimeData::text() and data() dispatch to the
+// virtual, as the platform drag code does. Drive it both ways on either Qt.
+TEST(MapModel, MimeDataRetrieveDataOverride)
+{
+  Map map;
+  Layer* a = new Layer(map.topLevelLayers(), "a");
+  auto src = layerIndex(map, "a");
+  ASSERT_TRUE(src.isValid());
+
+  std::unique_ptr<QMimeData> mime(map.mimeData({src}));
+  auto* item_mime = qobject_cast<MapItemMimeData*>(mime.get());
+  ASSERT_NE(item_mime, nullptr);
+  EXPECT_TRUE(mime->hasFormat(MapItem::MimeType));
+
+  // Through Qt's dispatch: text() reaches the override, which passes
+  // text/plain on to QMimeData (setMapItem sets the text to the item's name).
+  EXPECT_EQ(mime->text(), QString("a"));
+
+  // The override's own branch: the map item pointer for the camp mime type.
+  EXPECT_EQ(item_mime->retrieveData(MapItem::MimeType, MimeDataType{}).value<MapItem*>(), a);
 }
 
 int main(int argc, char** argv)
