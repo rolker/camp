@@ -45,17 +45,39 @@ if(CMAKE_VERSION VERSION_LESS "3.7.0")
     set(CMAKE_INCLUDE_CURRENT_DIR ON)
 endif()
 
-find_package(Qt5 5.15 COMPONENTS Core Gui Widgets Test Concurrent Positioning Network Svg Xml)
-
-if (Qt5Widgets_FOUND)
-    if (Qt5Widgets_VERSION VERSION_LESS 5.15.0)
-        message(FATAL_ERROR "Minimum supported Qt5 version is 5.15 "
-            "(camp_ros bridges use the Qt 5.10+ functor overload of "
-            "QMetaObject::invokeMethod; ROS 2 Jazzy ships Qt 5.15).")
-    endif()
+# Follow ROS's Qt packages (marine_colormap ADR-0003): use the Qt major that
+# qt_gui_cpp uses on the distro camp is built for, never one chosen by distro
+# name or by which Qt happens to be installed (Ubuntu 24.04 has Qt 6 too, while
+# Jazzy's rqt is Qt 5). qt_gui_cpp states the major in
+# qt_gui_cpp_USE_QT_MAJOR_VERSION (Humble to Kilted, Lyrical); Rolling's
+# qt_gui_cpp no longer sets it and instead finds Qt 6 itself. Same rule as
+# marine_colormap_widgets, so the two always agree.
+if(qt_gui_cpp_USE_QT_MAJOR_VERSION MATCHES "^[0-9]+$")
+  set(CAMP_QT_MAJOR ${qt_gui_cpp_USE_QT_MAJOR_VERSION})
+elseif(TARGET Qt6::Widgets)
+  set(CAMP_QT_MAJOR 6)
 else()
-    message(SEND_ERROR "The Qt5Widgets library could not be found!")
-endif(Qt5Widgets_FOUND)
+  message(FATAL_ERROR
+    "camp: cannot tell which Qt major qt_gui_cpp uses. "
+    "Expected qt_gui_cpp to set qt_gui_cpp_USE_QT_MAJOR_VERSION, or to "
+    "define the Qt6::Widgets target (Rolling); got "
+    "qt_gui_cpp_USE_QT_MAJOR_VERSION='${qt_gui_cpp_USE_QT_MAJOR_VERSION}'.")
+endif()
+
+set(CAMP_QT_COMPONENTS Core Gui Widgets Test Concurrent Positioning Network Svg Xml)
+if(CAMP_QT_MAJOR EQUAL 6)
+  # Qt 6 moved the QOpenGL* classes out of Gui and QGraphicsSvgItem out of Svg.
+  list(APPEND CAMP_QT_COMPONENTS OpenGL SvgWidgets)
+endif()
+find_package(Qt${CAMP_QT_MAJOR} REQUIRED COMPONENTS ${CAMP_QT_COMPONENTS})
+
+if(CAMP_QT_MAJOR EQUAL 5 AND Qt5Widgets_VERSION VERSION_LESS 5.15.0)
+    message(FATAL_ERROR "Minimum supported Qt5 version is 5.15 "
+        "(camp_ros bridges use the Qt 5.10+ functor overload of "
+        "QMetaObject::invokeMethod; ROS 2 Jazzy ships Qt 5.15).")
+endif()
+message(STATUS "camp: Qt ${Qt${CAMP_QT_MAJOR}Widgets_VERSION} "
+  "(major ${CAMP_QT_MAJOR}, from qt_gui_cpp)")
 
 find_package(GDAL REQUIRED)
 include_directories(${GDAL_INCLUDE_DIR})
