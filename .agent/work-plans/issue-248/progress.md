@@ -624,3 +624,17 @@ Fix both open suggestions of the Integrated Review: (1) find_package(tf2_ros 0.3
 - Built and ran the new test outside the package with a throwaway CMake project in the session scratchpad (rclcpp, `tf2_ros 0.36.13` find, Qt5 Core, GTest, AUTOMOC, camp_crash from source), Rolling, `ROS_DOMAIN_ID=77`: `[  PASSED  ] 1 test` (35 ms). Mutation check: with the listener built as `TransformListener(*buffer_, node_.get())` in a scratch copy of node_thread.cpp, it fails with `no /tf subscription on /camp; subscribers seen: //transform_listener_impl_...`. Scratch removed.
 - Not compiled: the camp package itself and its CMakeLists.txt as a whole (marine_ais_msgs, marine_colormap, sound_play missing here); `test_topic_bridge.cpp` changed in a comment only. Jazzy not built here; the test uses only APIs the existing fixture test already uses on Jazzy (`get_subscriptions_info_by_topic`) and NodeThread's unchanged signals.
 - Pre-commit hooks ran on both commits (no skips). Both fix commits touch code only, for cherry-pick to `jazzy`.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 12:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #257 at `6fadeae`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) package.xml does not declare tf2_ros (now required at >= 0.36.13 by find_package) or visualization_msgs, both used directly; add `<depend version_gte="0.36.13">tf2_ros</depend>` and `<depend>visualization_msgs</depend>` — `package.xml:42`, `CMakeLists.txt:35`
+- [ ] (suggestion) test_node_thread matches any /tf subscriber named /camp, so a running CAMP in the same ROS domain could mask a hidden-node regression; isolate the domain or use a unique node name in the test — `test/test_node_thread.cpp:87`
