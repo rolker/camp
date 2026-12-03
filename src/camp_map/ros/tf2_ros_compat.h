@@ -17,6 +17,7 @@
 
 #include <rclcpp/node.hpp>
 #include <tf2_ros/create_timer_ros.hpp>
+#include <tf2_ros/transform_listener.hpp>
 
 namespace tf2_ros_compat
 {
@@ -45,6 +46,29 @@ std::shared_ptr<TimerT> makeCreateTimerROS(const rclcpp::Node::SharedPtr & node)
     return std::make_shared<TimerT>(
       node->get_node_base_interface(),
       node->get_node_timers_interface());
+  }
+}
+
+/// A TransformListener that subscribes from `node` itself.
+///
+/// Rolling's takes the node as NodeInterfaces, built from a node reference;
+/// Jazzy's takes a pointer-like node. The shared_ptr does not compile on
+/// Rolling, and node.get() is worse: it compiles there and is wrong, because
+/// the pointer converts to the bool spin_thread of the simplified
+/// constructor, so the listener makes a hidden node of its own.
+/// spin_thread is passed explicitly on both (true keeps the listener's own
+/// callback group and executor thread, tf2_ros's default).
+template<class ListenerT = tf2_ros::TransformListener>
+std::unique_ptr<ListenerT> makeTransformListener(
+  tf2::BufferCore & buffer, const rclcpp::Node::SharedPtr & node, bool spin_thread)
+{
+  if constexpr (TakesNodeInterfaces<ListenerT>::value)
+  {
+    return std::make_unique<ListenerT>(buffer, *node, spin_thread);
+  }
+  else
+  {
+    return std::make_unique<ListenerT>(buffer, node, spin_thread);
   }
 }
 

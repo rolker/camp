@@ -28,7 +28,7 @@ void NodeThread::start()
   auto timer_interface = tf2_ros_compat::makeCreateTimerROS(node_);
   buffer_->setCreateTimerInterface(timer_interface);
   
-  transform_listener_ = std::make_unique<tf2_ros::TransformListener>(*buffer_, node_);
+  transform_listener_ = tf2_ros_compat::makeTransformListener(*buffer_, node_, true);
   
   emit started(node_, buffer_);
 

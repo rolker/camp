@@ -34,7 +34,7 @@ void NodeThread::start()
   auto timer_interface = tf2_ros_compat::makeCreateTimerROS(node_);
   buffer_->setCreateTimerInterface(timer_interface);
 
-  transform_listener_ = std::make_unique<tf2_ros::TransformListener>(*buffer_, node_);
+  transform_listener_ = tf2_ros_compat::makeTransformListener(*buffer_, node_, true);
 
   // Construct RosContext (creates the realtime/scene callback groups on the
   // node) before adding the node to the executor, so the executor sees the
