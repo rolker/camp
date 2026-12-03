@@ -1424,3 +1424,18 @@ Part D code is a6690d3 (.github/workflows/ci.yml). Checked: yamllint clean (acti
 - `taskset -c 0 test_layer_draw_class`: 11 tests passed in 1.4 s. With `isHiddenName` forced to return false (temporary, not committed), the same run hung until the 60 s timeout, so the hang reproduces here and the fix removes it.
 - Full camp suite (`colcon test --packages-select camp`): 573 tests, 0 errors, 0 failures, 28 skipped.
 - pre-commit on the three files passed. Jazzy not built here; the change is plain C++ with no new API. It belongs on the jazzy backport list with the CI commit.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 16:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #262 at `7e54910`
+**Depth**: Standard (reason: CI workflow (enforcement file) plus one code fix; scope e03dd8d since the Integrated Review at c1fa78b, with a6690d3)
+**Must-fix**: 1 | **Suggestions**: 0
+
+The hidden-name rule matches rclpy's `topic_or_service_is_hidden` exactly (`any(token for token in name.split('/') if token.startswith('_'))`, /opt/ros/rolling rclpy; empty tokens ignored, as `end > start` does) and the rule rviz_common's `isTopicOrServiceHidden` documents, which names both `<topic>/_buf_cpu` and `<action>/_action/feedback`. Services are filtered too; actions' `/_action/` topics and services are therefore hidden, and camp uses no rclcpp_action, so nothing it needs is lost. Node names are not filtered; they spawn no subscription, so no runaway (rqt/`ros2 node list` hide `_` nodes, a cosmetic difference only). Jazzy: plain C++ on the same `std::map` API, and origin/jazzy's graph_thread.cpp has the same loop, so the commit cherry-picks. Regression test: on Jazzy (no companions) NoLayerForAHiddenName fails by assertion without the fix, since it publishes `/demo/hidden_test/_buf_cpu` itself; on Rolling the original runaway shows as the test hanging to its 60 s timeout (the implementation confirmed this with isHiddenName forced false, `taskset -c 0`). cppcheck: only an unknownMacro configuration notice from ros_common.h, not this change. CI on 7e54910 (run 47211981176): both jobs pending at review time. Cross-model: Codex (the PR's one cold read) failed, usage limit until 18:25; no other agent per the host's rule.
+
+### Findings
+- [ ] (must-fix) Three other discovery paths call `get_topic_names_and_types()` directly on a 1 s timer and match by type plus name substring, so on Rolling each also subscribes to the hidden `_buf_cpu` companion, whose subscription makes the next level: one more subscription per second, without bound, and duplicate messages. Apply `isHiddenName` there too (nav_source matches an exact name and is safe) — `src/camp/ais/ais_manager.cpp:22`, `src/camp/footprint/footprint_manager.cpp:20`, `src/camp/collision_monitor/collision_monitor_manager.cpp:45`
