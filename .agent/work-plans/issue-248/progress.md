@@ -1216,3 +1216,11 @@ Owner answered "Merge (Recommended)" for camp#258 into rolling. camp has no CI o
 **Decision**: revise
 
 Part C merged (#258, 127503f). The owner chose to start part D: asked which port items to start, he picked "camp part D: Rolling CI" ("add a `rolling` trigger and a Rolling job to camp's CI (same workflow on both branches, Rolling job skipped on jazzy). A CI change, so yours to approve; the drive brings the PR to you."). Revise the plan for part D only: the CI shape in the rolling-port workflow (Jazzy job plus Rolling job; Rolling job skipped on jazzy with `if: (github.base_ref || github.ref_name) != 'jazzy'`; both branches carry the same workflow file; geodesy from source where needed). camp's Rolling dependencies not released on Rolling (grid_map, marine_ais_msgs, marine_colormap, sound_play) must be handled in the Rolling job. Part E (operator test) stays a person's.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 16:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `3f4b3db`
+
+Plan revised for part D only: one CI commit adding a `rolling` trigger and a Rolling job (skipped on jazzy), building grid_map, nav2_msgs/nav2_common (navigation2 main) and the marine repositories' rolling branches from source. Verified by CI on the PR; local dry run limited to the clone, colcon-closure and rosdep-check steps because Docker is not usable.
