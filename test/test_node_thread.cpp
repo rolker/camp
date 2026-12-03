@@ -10,6 +10,9 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
+
+#include <unistd.h>
 
 #include <gtest/gtest.h>
 
@@ -21,10 +24,19 @@
 
 using namespace std::chrono_literals;
 
+namespace
+{
+// NodeThread names its node "camp", as does a running CAMP in the same ROS
+// domain, whose /tf subscription would let a hidden-node regression pass.
+// main() remaps the node name to this unique one before rclcpp::init.
+std::string expected_node_name;
+}  // namespace
+
 // rolker/unh_marine_autonomy#415 cause 14: camp's listener must subscribe to
 // /tf from camp's node. On Rolling, passing the raw node pointer to the
 // TransformListener compiles silently and makes the listener create a hidden
-// node of its own, whose /tf subscription this test would not find on "camp".
+// node of its own, whose /tf subscription this test would not find on the
+// NodeThread node.
 TEST(NodeThreadTest, transformListenerSubscribesFromCampsNode)
 {
   camp_ros::NodeThread node_thread;
@@ -59,6 +71,8 @@ TEST(NodeThreadTest, transformListenerSubscribesFromCampsNode)
     << "NodeThread::start() never emitted started()";
   const auto node = started_future.get();
   ASSERT_NE(node, nullptr);
+  ASSERT_EQ(node->get_name(), expected_node_name)
+    << "the __node remap did not apply, so another process's node could match";
 
   const std::string name = node->get_name();
   const std::string ns = node->get_namespace();
@@ -86,8 +100,12 @@ TEST(NodeThreadTest, transformListenerSubscribesFromCampsNode)
 
 int main(int argc, char ** argv)
 {
-  rclcpp::init(argc, argv);
   ::testing::InitGoogleTest(&argc, argv);
+  expected_node_name = "camp_node_thread_test_" + std::to_string(getpid());
+  const std::string remap = "__node:=" + expected_node_name;
+  std::vector<const char *> ros_argv(argv, argv + argc);
+  for (const char * arg : {"--ros-args", "-r", remap.c_str()}) ros_argv.push_back(arg);
+  rclcpp::init(static_cast<int>(ros_argv.size()), ros_argv.data());
   int rc = RUN_ALL_TESTS();
   // A no-op when the test already shut rclcpp down.
   rclcpp::shutdown();
