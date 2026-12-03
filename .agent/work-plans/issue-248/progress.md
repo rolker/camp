@@ -899,3 +899,47 @@ Take in the Plan Review's must-fix (std_msgs is a <depend>, used by the main cod
 **Plan**: `.agent/work-plans/issue-248/plan.md` at `816bdd9`
 
 Part C plan revised for the Plan Review (needs-work) and Checkpoint a5f4791: std_msgs becomes a depend; sensor_msgs, geographic_msgs, builtin_interfaces, grid_map_msgs, grid_map_core and libboost-dev are declared in commit 6, each checked against a direct include; the unused rosgraph_msgs find_package is dropped; the deprecation follow-up points at camp#256; verification names test_map_model, noting it does not reach retrieveData (only mapItem()), so commit 4 is checked by compile; the alias lives in the header.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 12:46 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `816bdd9`
+**Branch**: `feature/issue-248`
+
+Reviewed: the revised part C plan, against the previous Plan Review (`e76d1d3`, needs-work) and Checkpoint `a5f4791`. Repository: rolker/camp.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Unchanged: seven small commits, one fix each, records separate. |
+| Issue alignment | Good | Every item of the previous review is in: must-fix 1 (`std_msgs` is a `<depend>`), suggestion 2 (`sensor_msgs`, `geographic_msgs`, `builtin_interfaces`, `grid_map_msgs`, `grid_map_core`, `libboost-dev` declared), suggestion 3 (`rosgraph_msgs` `find_package` dropped, not declared), suggestion 4 (deprecations point at camp#256; `test_map_model.cpp:182-189` named; the alias is in the header, namespace `camp::map`). Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document; `.agents/README.md` is its guide). Design section: none." Accepted. |
+| File targeting | Good | Sites rechecked. `retrieveData` is at `map_item_mime_data.h:20` (plan says 19; trivial). Commit 6 also edits `CMakeLists.txt:29`, which the Files to Change table does not list under commit 6 (finding 1). |
+| Consequences | Good | Each new key checked against a direct include: `std_msgs` (`roslink.{h,cpp}`, `helm_manager.{h,cpp}`, `mission_manager.h`, `sonar_live_tile.h`), `sensor_msgs` (`roslink.h`, `nav_source.h`), `geographic_msgs` (`nav_source.h`, `roslink.cpp`), `builtin_interfaces` (`sonar_live_tile.h`, `test_sonar_live_cache.cpp`), `grid_map_msgs` (`ros/grids/grid_map.h`), `grid_map_core` (`ros/grids/bathymetry_render.h`), Boost (only `boost/geometry*` headers, in `surveyarea.h`, `surveypattern.cpp`, `searchpattern.cpp`: header-only, so `build_depend` is right), `rclcpp` (included throughout), `qt_gui_cpp` (`find_package(... REQUIRED)` at line 28; its types are used directly in `rqt_helm_manager.h`), `ament_cmake_gtest` (`find_package` at line 484). `rosgraph_msgs`: no include, no `${rosgraph_msgs_*}` use; dropping line 29 is safe. `geodesy`: no include. |
+| Principle alignment | Good | Minimal; one honest note on the limits of the `retrieveData` check (finding 3). |
+| ADR compliance | Good | camp ADR-0002, the crash-library boundary and marine_colormap ADR-0003 as before. |
+| ROS conventions | Good | REP 149 tags now match use (`depend` for main-code messages, `build_depend` for header-only Boost, `test_depend` for gtest). rosdep: `libboost-dev` resolves to apt `libboost-dev` on Jazzy (noble) and Rolling (resolute and noble); `qt_gui_cpp`, `ament_cmake_gtest` resolve on both. `grid_map_msgs` / `grid_map_core` resolve on Jazzy only (finding 2). |
+
+### Findings
+
+Must-fix: none.
+
+Suggestions:
+
+1. **[Consistency]** — "Left for the Jazzy machine" item 3 still names `rosgraph_msgs` among "the new" keys, but commit 6 no longer declares it (it drops the `find_package`). Replace it with the keys commit 6 does add (`std_msgs`, `sensor_msgs`, `geographic_msgs`, `builtin_interfaces`, `grid_map_msgs`, `grid_map_core`, `libboost-dev`, `ament_cmake_gtest`). In the Files to Change table, add commit 6 to the `CMakeLists.txt` row.
+2. **[Consequences / rosdep]** — Commit 6's "Every key is an ordinary rosdep or ROS package key on both distros" is not quite true: `grid_map_msgs` and `grid_map_core` have no rosdep rule for Rolling (`rosdep resolve` errors), as `grid_map_ros`, already declared, does not either. On Rolling they come from the underlay source checkout (`project11.manifest.yaml`: grid_map, released for Jazzy only). Say so, and word Jazzy-machine item 3 so the Rolling rosdep check runs with the underlay in `--from-paths` (or skips those keys). No change to the keys.
+3. **[Verification wording]** — "Nothing in the tree calls `retrieveData`" is true of camp's own code, but Qt reaches the override: `QMimeData::text()`, `data()` and platform drag code dispatch to the virtual. The compile check is still sufficient (the declaration keeps `override`, so a wrong alias fails to compile on either major); say "nothing in camp calls it directly" and, if wanted, a one-line `EXPECT_EQ(mime->text(), <layer name>)` in `test_map_model` drives the override at run time on both majors.
+
+### Summary
+
+The revision takes in every previous finding, and each newly declared dependency matches a direct include or `find_package` in the source; `libboost-dev` resolves on Jazzy and Rolling. What remains is wording: a stale `rosgraph_msgs` mention, the grid_map rosdep note for Rolling, and the `retrieveData` reachability phrasing. Ready for implementation; the three suggestions can be taken in while implementing.
+
+### Recommended Actions
+
+- [ ] Jazzy list item 3: drop `rosgraph_msgs`, list the keys commit 6 adds; Files table: `CMakeLists.txt` also commit 6.
+- [ ] Note `grid_map_msgs` / `grid_map_core` come from the underlay on Rolling (no rosdep rule), as `grid_map_ros` does.
+- [ ] Reword the `retrieveData` claim to "not called directly in camp"; optionally add a `mime->text()` check to `test_map_model`.
