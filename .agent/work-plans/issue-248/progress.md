@@ -1342,3 +1342,14 @@ The must-fix and all three suggestions from the last review are taken in. One ne
 **Decision**: proceed
 
 Directions for implement: (1) CI fixes after the first commit are squashed on the branch (git rebase --autosquash, or amend + push --force-with-lease while unmerged), never by a squash merge; the PR is merged with a merge commit so the CI commit stays separate from the .agent/ records; plan.md is corrected to say so in the records commit. (2) Build step 1 (dependencies, BUILD_TESTING=OFF) adds --packages-skip camp so camp is built once.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `a6690d3`
+
+- `a6690d3` (code, only `.github/workflows/ci.yml`): triggers on `rolling` and `jazzy`; job `build-and-test` renamed `jazzy` (steps unchanged, its test comment moved to the header); new job `rolling` (`ros:rolling-ros-core`, skipped on `jazzy`, `git` added to the dev-tools line) cloning the four siblings on `rolling`, `grid_map` `rolling` and `navigation2` `main`; rosdep over the echoed `colcon list --packages-up-to camp` closure without `-r`; build in two steps (dependencies with `--packages-skip camp` and BUILD_TESTING=OFF, then camp alone with ON); test without sourcing `install/setup.bash`; `test-result` under `if: always()`. Header comment covers the shared file, the skip, how to read a red Jazzy run on a PR to `rolling`, the source dependencies, and the owner's nav2_msgs/nav2_common exception with the echoed closure as drift guard.
+- `cbc6098` (records): plan.md step 6 now folds fix-ups on the branch (autosquash, `--force-with-lease` while unmerged) and merges with a merge commit, never a squash merge; build step 1 has `--packages-skip camp` (checkpoint 9dc2f33 directions).
+- Checked: YAML parse (jobs `jazzy`, `rolling`); actionlint 1.7.7 (scratch download) with shellcheck from the workspace .venv, clean; pre-commit on the file (check-yaml, yamllint, whitespace), passed; `git diff --check` clean. Dependency closure in a scratch clone of the six repositories: `colcon list --packages-up-to camp` gives exactly the plan's 17 packages, with only `nav2_msgs` and `nav2_common` from navigation2; with `--packages-skip camp`, 16.
+- Not checked: rosdep install, build and test in the containers (no Docker here); CI on the PR is the real check, for both jobs.
