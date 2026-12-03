@@ -692,3 +692,20 @@ Fix both open suggestions of the newest Integrated Review: (1) package.xml: add 
   - The scratch project and the decoy are removed, and the decoy process is stopped.
 - Not compiled: the camp package and its full CMakeLists.txt (marine_ais_msgs, marine_colormap and sound_play are missing here). No Jazzy build here.
 - Every pre-commit hook ran on both code commits. Both are code only, for cherry-pick to `jazzy`.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 12:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #257 at `f81ae51`
+**Depth**: Deep (reason: whole-diff classification, 23 files +952 -332 with a build-system change; PR-mode round 2, so the full dispatch runs)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Specialists: static analysis (xmllint on `package.xml` clean; cppcheck not installed here), governance (no concern; the `package.xml` edit follows the Checkpoint at `e980995`, which overrode the part C deferral and is recorded in the Implementation entry), plan drift (none beyond that recorded decision), Claude adversarial (no findings: it checked that argv outlives `rclcpp::init`, that a repeated `--ros-args` parses, and that tf2_ros gives its hidden listener node a local `__node` remap, which rcl applies before the global one, so the test still catches the regression), cross-model gemini and codex (both completed).
+
+Rejected cross-model findings: gemini's claim that the global `__node` remap could rename the hidden listener node (the local remap takes precedence; the Implementation's decoy and mutation runs also show it); gemini's C++17 `requires` concern (C++20 since part A, rejected before); gemini's `${grid_map_ros_TARGETS}` and PUBLIC include dirs (exported targets are already appended to `_LIBRARIES`; PUBLIC was rejected before); codex's direct `visualization_msgs` link on `camp_map_ros` (the old `ament_target_dependencies` list did not have it either, so nothing regressed); codex's `--gtest_repeat` concern for test_node_thread (ament never repeats; below threshold).
+
+### Findings
+- [ ] (suggestion, codex; already there before this PR, so a follow-up rather than part B) `transform_listener_` is declared before `buffer_` in both `node_thread.h`, so the buffer is destroyed before the listener joins its own spin thread. A TF callback still running at teardown could touch a freed Buffer. Other `shared_ptr` owners and the earlier `rclcpp::shutdown` make it unlikely in practice. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
