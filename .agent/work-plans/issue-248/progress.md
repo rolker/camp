@@ -638,3 +638,22 @@ Fix both open suggestions of the Integrated Review: (1) find_package(tf2_ros 0.3
 ### Findings
 - [ ] (suggestion) package.xml does not declare tf2_ros (now required at >= 0.36.13 by find_package) or visualization_msgs, both used directly; add `<depend version_gte="0.36.13">tf2_ros</depend>` and `<depend>visualization_msgs</depend>` — `package.xml:42`, `CMakeLists.txt:35`
 - [ ] (suggestion) test_node_thread matches any /tf subscriber named /camp, so a running CAMP in the same ROS domain could mask a hidden-node regression; isolate the domain or use a unique node name in the test — `test/test_node_thread.cpp:87`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #257 at `6fadeae`
+**Sources**: 1 (Local Review @ `6fadeae`, codex, covers `a861ea5` via bookkeeping); GitHub: 0 reviews, 0 comments, 0 check-runs
+**Cross-source confirmations**: 0
+**CI**: none
+
+Both findings of the earlier Integrated Review (`find_package(tf2_ros 0.36.13 REQUIRED)`, a `NodeThread` test) were fixed in `32b2f76` and `be200a1` and closed by the Implementation entry; the Local Review (Pre-Push) @ `1d21e36` is stale (code changed since) and already ruled on. No CI ran: camp has no `rolling` trigger until part D.
+
+### Findings
+- [ ] (suggestion, Local Review @ `6fadeae` via bookkeeping, codex; defer to part C) `package.xml` (format 2) declares neither `tf2_ros` nor `visualization_msgs`, both used directly, and part B's `find_package(tf2_ros 0.36.13 REQUIRED)` adds a version floor that rosdep and bloom cannot see. Valid, but the plan's part C row already owns `package.xml` format 3 and the missing entries (`qt_gui_cpp`, `rclcpp`, `tf2_ros`, `visualization_msgs`, ...); that row does not name the floor. Action in part B: no `package.xml` edit; record in the part C list (PR body / handoff) that the `tf2_ros` entry must be `<depend version_gte="0.36.13">tf2_ros</depend>`, matching `CMakeLists.txt:33`. — `package.xml`, `CMakeLists.txt`
+- [ ] (suggestion, Local Review @ `6fadeae` via bookkeeping, codex) `transformListenerSubscribesFromCampsNode` matches a `/tf` subscriber by name and namespace (`/camp`), and `NodeThread` names its node `camp` (`src/camp/ros/node_thread.cpp:27`). A running CAMP in the same ROS domain, which is the usual case on a developer machine, has a `/camp` node with a `/tf` subscription, so a hidden-node regression in `NodeThread` would still pass. Fix: in the test's `main`, give the node a unique name with a global remap before `rclcpp::init`, for example append `--ros-args -r __node:=camp_node_thread_test_<pid>` to argv (as `test_topic_bridge`'s fixture already uses a unique node name), and check that `get_name()` returned the remapped name so the test cannot silently fall back to `camp`; or register it with `ament_add_ros_isolated_gtest` (ament_cmake_ros) for a private domain. — `test/test_node_thread.cpp:73`, `CMakeLists.txt:515`
+
+### False positives
