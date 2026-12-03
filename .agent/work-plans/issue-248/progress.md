@@ -798,3 +798,13 @@ No open findings.
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked "Merge camp#257 into `rolling` now?" with: all reviews clean (codex cold read, gemini, Claude; nothing open), no CI (no `rolling` trigger until part D), the package not built as a whole on this machine (only test_node_thread built and run, plus per-file syntax checks), and that the merge is into `rolling` so issue 248 stays open. The owner answered: "Merge (Recommended)".
