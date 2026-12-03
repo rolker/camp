@@ -977,3 +977,23 @@ Checked here (scratch copies; marine_ais_msgs and marine_colormap(_widgets) buil
 - `xmllint --noout` and `--schema package_format3.xsd`: valid. `git diff --check`: clean. `check_worker_alt_stacks`: OK, 8 files. Includes grepped for each added key; rosgraph_msgs and geodesy have none.
 
 Not done: no Jazzy build (Qt 5 link, `QVariant::Type` branch at run time, `setAutoCompletion` kept call) and no Qt 5 run of the new test; the whole package was not built (only the targets above); rosdep not run. These stay on the plan's Jazzy-machine list. Owner questions unchanged (setAutoCompletion intent, Qt 6 floor).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 13:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**Branch**: feature/issue-248 at `662dc27`
+**Base**: origin/rolling
+**Depth**: Deep (reason: 12 files, 500+ changed lines; part C reviewed, ff3acd5..HEAD)
+**Must-fix**: 1 | **Suggestions**: 1
+**Round**: 1 | **Ship**: continue — round 1: 1 must-fix; first round always re-reviews after fixes
+
+Reviewers: static analysis (xmllint, cppcheck, git diff --check), governance, plan drift, Claude adversarial (fresh subagent; clean colcon build on Rolling, 67/67 ctest pass offscreen, ldd shows only libQt6*), cross-model gemini and codex (both completed).
+
+### Findings
+- [ ] (must-fix) `rqt_helm_manager` is installed into `export_camp` (`ament_export_targets`), so its plain-signature links to versionless `Qt::Core`/`Qt::Widgets` land in the exported interface; marine_colormap ADR-0003, which the new CMake comment cites ("Same rule as marine_colormap_widgets"), says link and export `Qt<N>::X`, never versionless. The plan's premise that camp exports nothing is wrong. Link `Qt${CAMP_QT_MAJOR}::X` (at least on the exported target; all link lines for consistency with the ADR) or correct the comment and the plan's reasoning. Raised by codex (must-fix), gemini (must-fix) and Claude adversarial (suggestion) — `CMakeLists.txt:307-310`, comment `CMakeLists.txt:47-54`
+- [ ] (suggestion) `MimeDataType` alias sits at `camp::map` namespace scope with a name that reads like a MIME type; a member alias of `MapItemMimeData` (e.g. `RetrieveDataType`) would be narrower (gemini) — `src/camp_map/map/map_item_mime_data.h:15-19`
+
+Dropped: gemini's setAutoCompletion must-fix (settled: guarded only); gemini's restrict-major regex (same rule as marine_colormap_widgets) and Test-component-under-BUILD_TESTING (pre-existing); gemini's leftover rosgraph_msgs/Qt5 check (grep: none); codex's Qt 6 -> Qt 5 QSettings non-ASCII rollback (speculative, not this part's change). cppcheck's deallocuse at `test/test_map_model.cpp:115` is on an untouched line.
