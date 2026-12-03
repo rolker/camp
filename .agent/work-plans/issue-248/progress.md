@@ -1037,3 +1037,13 @@ Reviewers: static analysis (no stray `Qt::`, no `Qt${CAMP_QT_MAJOR}` before it i
 - [ ] (suggestion) Plan rows 3 and 4 still describe `Qt::OpenGL`/`Qt::SvgWidgets` and a namespace-scope alias; rows now superseded by 59b7bd1 and 590c25d — `.agent/work-plans/issue-248/plan.md` (Approach rows 3-4)
 
 Dropped or already settled: setAutoCompletion guard (settled). Codex adds that the alignment combo is never loaded from the pattern, so editing another field can write a stale alignment back to the mission; that bug predates this change and belongs to the owner's existing intent question, not to part C. Exported-target dependency discovery (`ament_export_dependencies`) predates this change. Restricting the major regex, Test under BUILD_TESTING, rosgraph_msgs leftovers: as round 1 (same rule as marine_colormap_widgets / pre-existing / none found).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round-2 pre-push review approved, 0 must-fix; its two wording suggestions go to triage after publish)
+**After**: publish
+**Decision**: publish
+
+The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versioned-link fix) of CCOMAutonomousMissionPlanner on Rolling over X forwarding and zoomed and panned the map: "Camp worked. All I did was zoom and pan the map for now, but it's a good first smoke test."
