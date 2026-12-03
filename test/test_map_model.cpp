@@ -32,7 +32,6 @@ using camp::map::Layer;
 using camp::map::Map;
 using camp::map::MapItem;
 using camp::map::MapItemMimeData;
-using camp::map::MimeDataType;
 
 namespace
 {
@@ -296,7 +295,7 @@ TEST(MapModel, MimeDataRetrieveDataOverride)
   EXPECT_EQ(mime->text(), QString("a"));
 
   // The override's own branch: the map item pointer for the camp mime type.
-  EXPECT_EQ(item_mime->retrieveData(MapItem::MimeType, MimeDataType{}).value<MapItem*>(), a);
+  EXPECT_EQ(item_mime->retrieveData(MapItem::MimeType, MapItemMimeData::RetrieveDataType{}).value<MapItem*>(), a);
 }
 
 int main(int argc, char** argv)
