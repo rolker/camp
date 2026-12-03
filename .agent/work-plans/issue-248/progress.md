@@ -1353,3 +1353,20 @@ Directions for implement: (1) CI fixes after the first commit are squashed on th
 - `cbc6098` (records): plan.md step 6 now folds fix-ups on the branch (autosquash, `--force-with-lease` while unmerged) and merges with a merge commit, never a squash merge; build step 1 has `--packages-skip camp` (checkpoint 9dc2f33 directions).
 - Checked: YAML parse (jobs `jazzy`, `rolling`); actionlint 1.7.7 (scratch download) with shellcheck from the workspace .venv, clean; pre-commit on the file (check-yaml, yamllint, whitespace), passed; `git diff --check` clean. Dependency closure in a scratch clone of the six repositories: `colcon list --packages-up-to camp` gives exactly the plan's 17 packages, with only `nav2_msgs` and `nav2_common` from navigation2; with `--packages-skip camp`, 16.
 - Not checked: rosdep install, build and test in the containers (no Docker here); CI on the PR is the real check, for both jobs.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 15:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-248 at `92e2f80`
+**Base**: origin/rolling
+**Depth**: Standard (reason: CI workflow (enforcement file) change, one code file; the rest is records)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Part D code is a6690d3 (.github/workflows/ci.yml). Checked: yamllint clean (actionlint 1.7.7 clean per implementation); jazzy job steps byte-identical apart from triggers, job-id rename and comment moves; the rename breaks no required check (no branch protection, ruleset require_pr has no status checks); the `if:` skips rolling for push/PR on jazzy only; all six clone branches exist (siblings rolling, grid_map rolling, navigation2 main); the adversarial pass rebuilt the 17-package closure (navigation2 contributes only nav2_common and nav2_msgs) and resolved all 63 rosdep keys for ubuntu:resolute/rolling, Qt 5 and Qt 6 keys included; qt6-base-dev brings the offscreen QPA plugin and every GUI test sets QT_QPA_PLATFORM=offscreen; the two-step build and the unsourced colcon test match the green marine_colormap rolling job. No container ran: CI on the PR is the real check. Cross-model: gemini and codex completed, suggestions only. Dropped: check-name rename (verified no required checks), nav2 closure enforcement (settled: echo only), dist-upgrade, test-result guard and persist-credentials (same as the green model workflows; hardening beyond scope).
+
+### Findings
+- [ ] (suggestion) rosdep installs the test_depends of all 16 dependency packages built with BUILD_TESTING=OFF; with no -r, an unresolvable third-party test-only key would fail the job (all resolve today; flagged by codex, gemini and Claude adversarial; deferrable) — `.github/workflows/ci.yml:210`
