@@ -1174,3 +1174,25 @@ Cross-model: skipped (round-3 convergence check, per handoff). Checked: e7625e6'
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 14:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a42964de9d6a71cf8, resume 2 of 3)
+**Reviews-read**: none
+
+**PR**: #258 at `754f244`
+**Sources**: 1 (Local Review @ `dc37e31`, covers `754f244` via bookkeeping; no GitHub reviews or conversation comments; no CI registered on `rolling`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The Integrated Review at `3c0ac33` left one finding, the exported dependencies. Commit e7625e6 fixed it, and the Implementation `dc37e31` checked it with an install-tree consumer and a control run. That closes it. The Local Review at `dc37e31` is approved with 0 must-fix and 0 suggestions. Its "- [ ] No issues found. LGTM." line is not a finding, so it is not carried here.
+
+### Findings
+
+### Notes
+- For the owner, already in the PR body's "Open for the owner": no Qt 6 version floor (a host decision; the owner may veto it); what `setAutoCompletion` was meant to do (the call is only guarded here); the older survey-pattern alignment combo box defect (not from this PR).
+- For the owner: on Qt 6, `QNetworkAccessManager` follows redirects by default (`NoLessSafeRedirectPolicy`), where Qt 5 did not. `CachedFileLoader::load` sets no policy (`src/camp_map/util/cached_file_loader.cpp:79`). A tile or capabilities server can now redirect camp on Rolling, and the result is cached under the original key. This is ordinary semantics for a followed redirect, not a correctness bug in this diff; for now the Qt 6 default is kept.
+
+### False positives
