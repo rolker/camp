@@ -778,3 +778,23 @@ Scope: the previous Local Review's one suggestion and `git diff f81ae51 05253da 
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a59c9aad9ace84906, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #257 at `bfce7f8`
+**Sources**: 1 (Local Review @ `05253da`, covers `bfce7f8` and the local record `4f9e938` via bookkeeping); GitHub: 0 reviews, 0 comments, 0 check-runs
+**Cross-source confirmations**: 0
+**CI**: none
+
+The one open suggestion of the previous Integrated Review (@ `f81ae51`, member order in both `node_thread.h`) was fixed in `05253da`, as the Checkpoint at `5f25dc5` decided, and closed by the Implementation entry. I checked the diff: `buffer_` is now declared before `transform_listener_` in `src/camp/ros/node_thread.h` and `src/camp_map/ros/node_thread.h`, so the listener and its spin thread are destroyed first. `context_` keeps its place, last. The Local Review @ `05253da` approved it with 0 must-fix and 0 suggestions. The earlier entries @ `1d21e36`, `6fadeae` and `f81ae51` are stale and already ruled on. No CI ran: camp has no `rolling` trigger until part D.
+
+### Findings
+No open findings.
+
+### False positives
+None.
