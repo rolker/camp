@@ -808,3 +808,13 @@ None.
 **Decision**: merge
 
 Asked "Merge camp#257 into `rolling` now?" with: all reviews clean (codex cold read, gemini, Claude; nothing open), no CI (no `rolling` trigger until part D), the package not built as a whole on this machine (only test_node_thread built and run, plus per-file syntax checks), and that the merge is into `rolling` so issue 248 stays open. The owner answered: "Merge (Recommended)".
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:40 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: post-merge plan checkpoint; the plan details part B only, so it is not a reviewed plan for part C)
+**After**: plan
+**Decision**: revise
+
+Part B merged as PR 257 (`ff3acd5`) into `rolling`; issue 248 stays open (parts C to E). Plan part C: Qt selection in CMake (follow `qt_gui_cpp` as marine_colormap does), versionless `Qt::` targets, per-major components, the `retrieveData` guard (map_item_mime_data), the `surveypatterndetails.cpp:28` Qt 5-only guard, `package.xml` format 3 and the missing entries (qt_gui_cpp, rclcpp, ...; tf2_ros and visualization_msgs were added in part B), and the "Qt5" wording in the docs. Worktree recreated from `origin/rolling` (first attempt took the stale resolved pin `jazzy` and was removed before any commit).
