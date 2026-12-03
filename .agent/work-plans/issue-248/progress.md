@@ -826,3 +826,57 @@ Part B merged as PR 257 (`ff3acd5`) into `rolling`; issue 248 stays open (parts 
 **Plan**: `.agent/work-plans/issue-248/plan.md` at `201bd00`
 
 Revised for part C (parts table kept, B marked merged #257): seven commits - Qt major picked from qt_gui_cpp, versionless Qt:: targets, Qt 6 OpenGL/SvgWidgets modules, retrieveData and setAutoCompletion QT_VERSION guards, package.xml format 3 with rclcpp/rosgraph_msgs/qt_gui_cpp/test deps, Qt5 wording in docs. Verification is per-file syntax checks plus Rolling configure/generate in a scratch copy; the package cannot be built whole here. Open for the owner: intent of the setAutoCompletion call, and whether to set a Qt 6 floor.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 12:43 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `201bd00`
+**Branch**: `feature/issue-248`
+
+Reviewed: part C (the seven commits). Repository: rolker/camp.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Seven small commits, one fix each; code separate from records. |
+| Issue alignment | Good | Covers part C as set by the 12:40 Checkpoint. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document; `.agents/README.md` is its guide). Design section: none." Accepted (camp has no goals or design document). |
+| File targeting | Good | Sites checked: `CMakeLists.txt:28`, `:48-58`, 176 `Qt5::` (counted), `${QT_LIBRARIES}` at 239 and 282; `map_item_mime_data.h:19` / `.cpp:24`; `surveypatterndetails.cpp:28` (combo at `.ui:74`, no items); docs at `README.md:26`, `AGENTS.md:46`, `.agents/README.md:3`, `main.cpp:36`. No other Qt5 mention outside work plans. |
+| Consequences | Needs work | `package.xml` additions were checked against `find_package` only, not against what the code includes (finding 1, 2, 3). |
+| Principle alignment | Good | Minimal; prior art (marine_colormap) named and taken; tests stated as limited and Jazzy left to the Jazzy machine. |
+| ADR compliance | Good | camp ADR-0002: `camp_map` gains only `Qt::OpenGL`. marine_colormap ADR-0003 rule copied correctly. |
+| ROS conventions | Needs work | REP 149: a package used by the main code is `<depend>`, not `<test_depend>` (finding 1). |
+
+Checked and correct:
+- **Qt selection rule**: matches `marine_colormap_widgets/CMakeLists.txt:29-49` exactly (numeric `qt_gui_cpp_USE_QT_MAJOR_VERSION`, else `TARGET Qt6::Widgets`, else FATAL). Installed Rolling `qt_gui_cpp-extras.cmake` sets no major variable and runs `find_package(Qt6 REQUIRED COMPONENTS Widgets Core)`, and its export links `Qt6::Widgets`, so the `TARGET Qt6::Widgets` branch fires on Rolling.
+- **Qt 6-only modules**: `QOpenGLTexture`, `QOpenGLShaderProgram`, `QOpenGLFramebufferObject` are used only in `camp_map` sources (`raster/*`, `ros/live_coverage/sonar_live_cache_layer.*`) and the three GL tests, which link `camp_map`, so PUBLIC `Qt::OpenGL` on `camp_map` reaches them. `QGraphicsSvgItem` is used only in `roslink.cpp` and `vector/point.cpp`, both executable sources (lines 146, 163), so `Qt::SvgWidgets` on the executable is right. No `QOpenGLWidget` (which would need `OpenGLWidgets`), no `QRegExp`/`QTextCodec`/`QStringRef` (Core5Compat). `QSvgRenderer` stays in `Svg`; `QDomDocument` in `Xml`; `QGeoCoordinate` in `Positioning`; `QAbstractItemModelTester`/`QSignalSpy` in `Test`: all in the component list.
+- **Versionless `Qt::`**: only one major is ever found in camp; fine.
+- **Source guards**: Qt 6's `QMimeData::retrieveData(const QString&, QMetaType) const` differs from Qt 5's `QVariant::Type`; one alias in the header serves both the declaration and the definition. `QComboBox::setAutoCompletion` is gone in Qt 6; guarding it keeps Qt 5 unchanged.
+- **Verification feasibility**: `qt6-base-dev` 6.10.2 (ships `Qt6OpenGL`, `Qt6Xml`, `Qt6Concurrent`, `Qt6Network`, `Qt6Test`), `qt6-svg-dev` 6.10.2 (ships `Qt6SvgWidgets`), `qt6-positioning-dev` 6.10.2, and Qt 5.15.18 (`qtbase5-dev`, `libqt5svg5-dev`, `qtpositioning5-dev`) are installed; `marine_ais_msgs`, `marine_colormap` and `sound_play` are not in `/opt/ros/rolling`, as the plan says; `cmake/check_worker_alt_stacks.cmake` and the survey's `run_check.sh` exist. The plan is feasible as written.
+
+### Findings
+
+Must-fix:
+
+1. **[ROS conventions / Consequences]** — `std_msgs` is included by the main code, not only tests: `src/camp/roslink.h`, `roslink.cpp`, `helm_manager/helm_manager.{h,cpp}`, `mission_manager/mission_manager.h`, `src/camp_map/ros/live_coverage/sonar_live_tile.h`. Commit 6 should add it as `<depend>std_msgs</depend>`, not `<test_depend>`. (Its `find_package` sitting inside `BUILD_TESTING` is a CMake matter; whether to also find it outside the test block is the implementer's call, but the package.xml tag must say what the code uses.)
+
+Suggestions:
+
+2. **[Consequences]** — Other packages included directly but declared nowhere: `sensor_msgs` and `geographic_msgs` (`src/camp/nav_source.h`, `roslink.h`), `builtin_interfaces` (`sonar_live_tile.h`), `grid_map_msgs` / `grid_map_core` (`ros/grids/grid_map.h`, `bathymetry_render.h`; arguably covered by `grid_map_ros`), Boost.Geometry (`surveypattern.cpp`, `searchpattern.cpp`, `surveyarea.h`). Either add at least `sensor_msgs` and `geographic_msgs` in commit 6 (one line each, same kind of fix) or say in the plan that these are left and add them to #256's list. Do not claim "checked against what the code uses" without one of the two.
+3. **[Only what's needed]** — `rosgraph_msgs` is found (`CMakeLists.txt:29`) but nothing in `src/` or `test/` includes or links it. Adding `<depend>rosgraph_msgs</depend>` declares a dependency the code does not have; the smaller true fix is to drop the `find_package` line (or keep both and say why).
+4. **[Issue alignment / Verification]** — Open question 3 proposes a new issue for the 18 Qt 6 deprecation warnings: #256 already tracks Qt 6 deprecations, so point there; the `QList` audit and `setAutoCompletion` intent are already known proposals for the owner to file, so the plan need not re-propose them. Also: verification step 4's mime test exists as `test/test_map_model.cpp:182-189` (drag reorder through `mimeData`/`dropMimeData`); name it, and check it actually reaches `retrieveData` (it may use `mapItem()` directly). The alias in commit 4 lives in the header (class or namespace scope), not "file-local".
+
+### Summary
+
+The Qt half of the plan is right: the selection rule matches marine_colormap and installed Rolling `qt_gui_cpp`, the OpenGL and SvgWidgets placement matches the code, the two guards are the only ones needed, and the verification is feasible. The `package.xml` commit needs `std_msgs` as a `<depend>`, and should either cover or explicitly defer the other directly-included but undeclared packages.
+
+### Recommended Actions
+
+- [ ] Commit 6: `<depend>std_msgs</depend>` instead of `<test_depend>`.
+- [ ] Commit 6: add `sensor_msgs`, `geographic_msgs` (and the others in finding 2), or record them as left to #256.
+- [ ] Decide `rosgraph_msgs`: drop the unused `find_package`, or keep and say why.
+- [ ] Point the deprecation-warning follow-up at #256; name `test_map_model` in verification step 4.
