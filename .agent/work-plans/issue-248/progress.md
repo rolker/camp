@@ -1224,3 +1224,47 @@ Part C merged (#258, 127503f). The owner chose to start part D: asked which port
 **Plan**: `.agent/work-plans/issue-248/plan.md` at `3f4b3db`
 
 Plan revised for part D only: one CI commit adding a `rolling` trigger and a Rolling job (skipped on jazzy), building grid_map, nav2_msgs/nav2_common (navigation2 main) and the marine repositories' rolling branches from source. Verified by CI on the PR; local dry run limited to the clone, colcon-closure and rosdep-check steps because Docker is not usable.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 15:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `3f4b3db` (part D only; Plan Authored `aa20a2b`; go-ahead in Checkpoint `7fcf5d3`)
+**Branch**: `feature/issue-248`
+
+Owner decisions, settled (not reopened here): (1) part D goes ahead; (2) asked "What should camp's CI do on Rolling?", the owner answered "Build only nav2_msgs (Recommended)": the Rolling job clones navigation2 `main` but builds only `nav2_msgs` and `nav2_common`, an exception to his rule that no CI job builds Nav2 source. Unpinned branch clones follow the model repositories (host decision, open to the owner's veto). These settle the plan's two Open Questions.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One file, `.github/workflows/ci.yml`, in its own commit; records separate. |
+| Issue alignment | Good | Matches the checkpoint: `rolling` trigger, Rolling job, same file on both branches, the Rolling job skipped on jazzy. grid_map, marine_ais_msgs and marine_colormap come from source; sound_play is still commented out in `package.xml:56`, so nothing is needed for it. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document). Design section: none." Accepted. |
+| File targeting | Good | Only the workflow. The unh_marine_navigation clone is needed: camp declares and links `marine_nav_interfaces` and `marine_nav_tasks` (`package.xml:52-53`, `CMakeLists.txt:25-26,247-248,713-714,740`). |
+| Consequences | Good | Cherry-pick to jazzy handed off; manifest pins checked. Renaming the job's check (`build-and-test` to `build-and-test (jazzy)`) breaks no required check: neither branch is protected, and the only ruleset (`require_pr`, default branch) requires no status checks. |
+| Principle alignment | Needs work | The Verification section says the Jazzy job is skipped on the PR to `rolling`; it is not (finding 1). |
+| ADR compliance | Good | ADR-0004/0005 (CI gate) and ADR-0013 are addressed. |
+| ROS conventions | Good | rosdep over the `colcon list --packages-up-to camp` closure with no `-r`, and the test step selecting `camp`, both as in `rolker/marine_colormap`'s `rolling` CI. The skip condition `(github.base_ref \|\| github.ref_name) != 'jazzy'` is word for word the one in both models. Adding `git` to the dev-tools install matches unh_marine_autonomy's Rolling job. |
+
+Closure checked independently. I made the six clones (four rolker repositories on `rolling`, grid_map on `rolling`, navigation2 on `main`) with camp symlinked, then ran `colcon list --packages-up-to camp`. It gives exactly the plan's 17 packages. The only Nav2 packages in it are `nav2_msgs` and `nav2_common`: `nav2_msgs` build-depends only on `nav2_common` within navigation2, and none of `marine_nav_{interfaces,tasks,utilities}`, `marine_autonomy`, `marine_interfaces` or `marine_tiled_raster_store` brings in another Nav2 package. The six Nav2 packages of unh_marine_navigation stay on disk, outside the closure, as in unh_marine_autonomy's Rolling job. `ROS_DISTRO=rolling rosdep check` over the closure: satisfied. This host is not a clean container, so that is weak evidence.
+
+### Findings
+
+1. **[Principle alignment, must-fix]** The Verification section says the Jazzy job is skipped on a PR to `rolling`. It is not. In both models (marine_colormap and unh_marine_autonomy on `rolling`) the `jazzy` job has no `if:` and runs on every trigger, and the plan's step 2 adds no `if:` to it either. So the PR to `rolling` will also run rolling's camp on Jazzy against the `jazzy` branches of the four sibling repositories. Step 5 ("shows nothing regressed only on a jazzy target") and the Verification bullet should say that this job runs on the PR. They should also say what a red Jazzy result there means: either a real Jazzy break in rolling's code (fix it) or rolling's camp needing sibling API that `jazzy` lacks (report it to the Jazzy machine, not hide it).
+2. **[ROS conventions, suggestion]** Say whether the Rolling test step sources `install/setup.bash`. Camp's Jazzy job does; marine_colormap's and unh_marine_autonomy's Rolling jobs do not, on purpose, so that a missing workspace test_depend fails the job. "All sourcing `/opt/ros/rolling`" leaves this open.
+3. **[Consequences, suggestion]** Write the owner's nav2 exception into the header comment: only `nav2_msgs` and `nav2_common` enter the build, and the closure keeps the rest of the clone out. Also add a guard against drift, for example printing the `colcon list` paths, as the model already does, and a note that a new Nav2 dependency would show up there. A later editor should not mistake the navigation2 clone for a breach of the no-Nav2-source rule.
+4. **[Scope, suggestion]** "A fix goes in the same commit while unmerged" means amending and force-pushing. Say how: either amend and push with `--force-with-lease`, or fix-up commits and a squash merge, which the ruleset allows. Either way, the Jazzy machine still gets one commit to cherry-pick. Also note that `-DBUILD_TESTING=ON` builds grid_map's and nav2's own tests, which adds build time and gives third-party test code a way to break the job. The plan's expected first-run fixes should name this, or the flag could be limited to camp (marine_ais builds a separate step without it).
+
+### Summary
+
+The approach is sound and matches the models. The 17-package closure is confirmed, with exactly `nav2_msgs` and `nav2_common` from navigation2, as the owner decided. One must-fix: the plan wrongly expects the Jazzy job to be skipped on the PR to `rolling`. After that correction the plan is ready.
+
+### Recommended Actions
+
+- [ ] Correct step 5 and the Verification section: the Jazzy job runs on the PR to `rolling`; say how to read a failure there.
+- [ ] (Suggestion) State whether the Rolling test step sources `install/setup.bash`, or leave it out as the models do.
+- [ ] (Suggestion) Header comment: the owner's nav2_msgs/nav2_common exception and how the closure keeps the rest of navigation2 out.
+- [ ] (Suggestion) Say how CI fixes stay in one commit, and whether BUILD_TESTING covers the third-party packages.
