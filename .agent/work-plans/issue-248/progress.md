@@ -347,3 +347,58 @@ Part A merged as pull request 255 (`4fd89ca`) on the owner's word; its backport 
 The plan is rewritten for part B (part A merged as #255, `4fd89ca`); the Parts overview is kept and updated. Part B is 8 code commits in 18 files: (1) the 19 `tf2_ros/*.h` includes to `.hpp`, no guard (the `.hpp` names first exist in geometry2 0.36.13; Jazzy releases 0.36.23); (2) the 24 `ament_target_dependencies` calls to `target_link_libraries` (`${msgs_TARGETS}`, `pkg::pkg`, classic variables for `grid_map_ros` as s57_tools does); (3) `rclcpp::get_log_directory` and (4) `rqt_gui_cpp/plugin.hpp` behind `__has_include`; (5) `message_filters` `subscribe` with `rclcpp::QoS` chosen by a `requires` expression; (6-8) a header `camp_map/ros/tf2_ros_compat.h` detecting `RequiredInterfaces` (mru_transform's form, cause 14) for `CreateTimerROS`, `TransformListener` (newly found: the `shared_ptr` node does not compile on Rolling; `spin_thread = true` kept, with a new subscription-from-the-node test) and `MessageFilter`. A `tf2_ros/version.h` guard was rejected: Jazzy has it only from 0.36.22.
 
 Checked here on a scratch copy with all 8: syntax check 180/180 (Qt 5, C++20) and 176/180 (Qt 6, C++20; the 4 left are part C), nothing newly failing; the Jazzy branches compile against geometry2 0.36.23 and message_filters 4.11.18 headers and are the ones selected there. CMake configure on Rolling completes with no stand-in; generate stops only on the Qt 5/Qt 6 mix (part C). With a scratch-only Qt 6 swap it generates, and `test_topic_bridge` and `test_crash_handler` build and pass on Rolling; the new test fails when the listener is given `node.get()`. Nothing moved to part C or out. Jazzy machine list: 6 items in the plan. Owner question: keep the one new test in commit 7.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 08:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `728a723`
+**Branch**: `feature/issue-248`
+**Repository**: rolker/camp
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Part B only: 8 one-fix commits in 18 files, each a Rolling build break except commit 1 (warnings; host placed it here). |
+| Issue alignment | Good | Covers the Issue Review's part B list and the last Checkpoint's (24 calls, `CreateTimerROS`, `MessageFilter`, `subscribe` QoS, log directory, `plugin.hpp`, 19 `tf2_ros/*.h` lines with the 0.36.13 floor stated), plus `TransformListener`, which the syntax check found. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document; `.agents/README.md` is its guide). Design section: none." |
+| File targeting | Good | Re-counted at `4fd89ca`: 19 `tf2_ros/*.h` lines in 14 files (`buffer.h` 12, `transform_listener.h` 3, `create_timer_ros.h` 3, `message_filter.h` 1), 24 `ament_target_dependencies(` calls, and the sites `topic_bridge.h:125`, `tf_dispatcher.h:61`, `node_thread.cpp` 33/39 and 27/33, `test_topic_bridge.cpp:135/138`, `crash_log_path.cpp:8,22`, `rqt_helm_manager.h:4`. `rqt_helm_manager`'s sources never reach `tf2_ros_compat.h`. The executable gets `src/camp_map` through `camp_map_ros`. The test is the only target that needs the new include line. |
+| Consequences | Good | Two small consequences (findings 1 and 2) |
+| Principle alignment | Good | Each guard is the narrowest available test. The single forms are used where they exist. Commit 7 brings its test, settled by the host. |
+| ADR compliance | Good | camp ADR-0001: QoS, callback groups and `spin_thread = true` kept. ADR-0002: the header goes in `camp_map/ros`, the ROS library. #217: `camp_crash` untouched. ADR-0013: entries are kept in separate commits. |
+| ROS conventions | Good | Follows upstream's `NodeInterfaces` move (geometry2 0.45) and #415 cause 1's `${msgs_TARGETS}` / `pkg::pkg` form. Listener and timer QoS are the library defaults on both distros. |
+
+### Checks made for the host's questions
+
+1. **Same on Jazzy.** The Jazzy headers were read at the release tags: geometry2 0.36.23 and message_filters 4.11.18. rosdistro `jazzy/distribution.yaml` today lists geometry2 0.36.23-1, message_filters 4.11.18-1, rclcpp 28.1.23-1, rqt 1.6.4-1 and grid_map 2.2.2-2.
+   - **`requires` (commit 5).** Jazzy's `Subscriber::subscribe` takes only `rmw_qos_profile_t`, in four overloads, and `rclcpp::QoS` does not convert to it. The `requires` is false there and today's line is compiled. The expression sits in a constructor of a class template and names `subscriber_` (`Subscriber<MsgT>`), so it is a requires-expression inside a templated entity. Its invalid requirement yields `false`, not an ill-formed program ([expr.prim.req]), and the discarded `if constexpr` branch is not instantiated. This is valid C++20 for GCC 13 (Jazzy) and GCC 15. The effective QoS is the same: Jazzy turns the rmw profile back into `rclcpp::QoS` with `QoSInitialization::from_rmw`, which keeps history and depth.
+   - **Trait (commits 6-8).** No class in Jazzy's `transform_listener.hpp`, `create_timer_ros.hpp` or `message_filter.hpp` declares `RequiredInterfaces`. Rolling 0.46.5 declares it on all three. The trait therefore picks today's calls on Jazzy.
+   - **Listener behaviour.** The Rolling listener uses the same node and the same `spin_thread` path as Jazzy. A non-auto-added MutuallyExclusive group on the camp node is spun by its own `SingleThreadedExecutor` thread, and `buffer.setUsingDedicatedThread(true)` is set. The QoS is `DynamicListenerQoS(100)` and `StaticListenerQoS(100)`, transient-local, on both distros.
+   - **`MessageFilter` and `CreateTimerROS`.** On Rolling, `RequiredInterfaces` is `<Logging, Clock>` for `MessageFilter` and `<Base, Timers>` for `CreateTimerROS`: the same interfaces today's calls pass.
+   - **Guards (commits 3 and 4).** rclcpp 28.1.23 has no `log_directory.hpp`, and rqt 1.6.4's `rqt_gui_cpp` has only `plugin.h`. A future Jazzy backport of either header would still pick a working call. Rolling's `get_log_directory()` has the same contract (rcl-based, throws `RCLError`), so the existing `try` and `test_crash_handler` still apply.
+2. **CMake.** Jazzy's `ament_target_dependencies` was read on ament_cmake `jazzy`. For a package with `_TARGETS` it links exactly those, and the plan's `pkg::pkg` names equal `_TARGETS` on Rolling for every library package except `tf2_ros`, which adds `static_transform_broadcaster_node`, as the plan says; marine_colormap exports `marine_colormap::marine_colormap` on `jazzy`. For a classic package it adds `_DEFINITIONS`, `_INCLUDE_DIRS` (as **PUBLIC**) and the deduplicated `_LIBRARIES`. For `grid_map_ros`, Rolling 2.5.0 has empty `_DEFINITIONS`, `_LINK_FLAGS` and `_TARGETS`. Jazzy 2.2.2's `grid_map_ros/CMakeLists.txt` exports only include dirs, dependencies and libraries, so the plan's `PUBLIC` include plus `${grid_map_ros_LIBRARIES}` is the same set; #415 shows `PRIVATE` for geodesy, and `PUBLIC` is the one that keeps today's propagation from `camp_map_ros`. `_LIBRARIES` and `_INCLUDE_DIRS` already carry the transitive dependencies (the export-dependencies extras flatten them in).
+3. **`tf2_ros` 0.36.23.** Confirmed: rosdistro lists 0.36.23-1. The tag holds `buffer.hpp`, `transform_listener.hpp`, `create_timer_ros.hpp` and `message_filter.hpp`. None of the four is at 0.36.12; all four are at 0.36.13.
+4. **B/C boundary.** The 4 Qt 6 failures are Qt-only: `retrieveData(..., QVariant::Type)` in `map_item_mime_data.{h,cpp}`, which `map.cpp` and `layer_list.cpp` include, plus `surveypatterndetails`. They belong to part C. No other ROS API site was found: no other deprecated ROS `.h` include, `pluginlib/class_list_macros.hpp` is already used, and the launch file uses the current `Node(executable=...)`. Nothing in B belongs to C.
+5. **Method.** The method is sound for what it claims. The syntax check runs with one shared include set, so a per-target include gap shows up only in the two tests built and in the Jazzy build. That build is item 2 of the Jazzy list.
+
+### Findings
+
+1. **[Consequences] Minor**: `test/test_crash_handler.cpp:532` names `rclcpp::get_logging_directory()`. On Rolling, commit 3 makes that name wrong. In commit 3, reword it to "the rclcpp log-directory call". `crash_log_path.h:50` names the rcl function, which is still true.
+2. **[CMake] Minor**: `tf2` has no `find_package`, and `visualization_msgs` is found only under `BUILD_TESTING`. Both are found today through `tf2_ros` and `grid_map_ros`. Before, the macro stopped configure on a package it could not find. After the change, an unfound `tf2::tf2` fails at generate, but an empty `${visualization_msgs_TARGETS}` (executable, tests off) is dropped without a word. Either add `find_package(tf2 REQUIRED)` and move `find_package(visualization_msgs REQUIRED)` to the top in commit 2, or state the transitive reliance in the commit message.
+3. **[CMake] Info**: on Rolling, `${grid_map_ros_LIBRARIES}` has 1387 entries, 320 of them unique and none of them keywords. The macro deduplicated the list; the plain variable does not, so the link command for the 6 targets gets longer. The link set is the same, and s57_tools does the same. Jazzy item 3 compares sets, so no action is needed.
+4. **[Verification] Info**: the macro's dropped `PRIVATE` include directories, sorted in ament order, change the compile include order. Jazzy item 3 should also diff the include flags before and after the cherry-pick (`flags.make` or `compile_commands.json`), not only `link.txt`.
+5. **[Verification] Info**: the new listener test reads the ROS graph. If it uses `get_subscriptions_info_by_topic` or something similar, it should wait with a bounded poll, not read once. On Jazzy CI the default RMW may differ from the one used here.
+
+### Summary
+
+Ready. Each of the 8 commits picks today's exact call on Jazzy. This was checked against the released Jazzy headers. The Rolling branches keep the same node, thread and QoS. The CMake rewrite links the same set the Jazzy macro linked. The two minor items are one-line additions inside commits 2 and 3.
+
+### Recommended Actions
+
+- [ ] Commit 3: reword the `get_logging_directory` mention in `test_crash_handler.cpp:532`.
+- [ ] Commit 2: `find_package(tf2 REQUIRED)` and an unconditional `find_package(visualization_msgs REQUIRED)`, or say in the message that both are found transitively.
+- [ ] Jazzy list item 3: also diff the compile include flags.
+- [ ] New test: poll the graph with a timeout.
