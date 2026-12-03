@@ -13,7 +13,7 @@
 
 #include <message_filters/subscriber.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <tf2_ros/buffer.h>
+#include <tf2_ros/buffer.hpp>
 
 #include "tf_dispatcher.h"
 
@@ -122,7 +122,17 @@ public:
   {
     rclcpp::SubscriptionOptions options;
     options.callback_group = std::move(callback_group);
-    subscriber_.subscribe(node_, topic, qos.get_rmw_qos_profile(), options);
+    // Rolling's message_filters takes only rclcpp::QoS, Jazzy's only
+    // rmw_qos_profile_t. subscriber_ depends on MsgT, so the branch not
+    // taken is never instantiated.
+    if constexpr (requires { subscriber_.subscribe(node_, topic, qos, options); })
+    {
+      subscriber_.subscribe(node_, topic, qos, options);
+    }
+    else
+    {
+      subscriber_.subscribe(node_, topic, qos.get_rmw_qos_profile(), options);
+    }
 
     dispatcher_ = std::make_unique<TfDispatcher<MsgT, PayloadT>>(
       node_, std::move(buffer), target_frame,

@@ -327,3 +327,484 @@ The pre-push review's four suggestions were each decided in the newest `## Check
 **Decision**: merge
 
 Asked "Shall I merge camp#255 into `rolling` and hand the backport to deadpool?", the owner answered: "yes, mere camp". The triage's one finding (the tf2 version note in the pull request body) was corrected in the body before the question. Merged without waiting for CI, per the port rule; no checks are reported on this pull request (camp's CI runs only on `jazzy` until part D). Part A of #248; the issue stays open for parts B to E.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan covers part A, which is merged; part B needs its own plan)
+**After**: plan
+**Decision**: revise
+
+Part A merged as pull request 255 (`4fd89ca`) on the owner's word; its backport to `jazzy` is with the agent on his Jazzy machine. Part B is next: the ROS API changes, each written to build on both distros. From the Issue Review and part A's records: the 24 `ament_target_dependencies` calls (port cause 1); `tf2_ros::CreateTimerROS` (3 sites); the `tf2_ros::MessageFilter` constructor; `message_filters::Subscriber::subscribe` taking `rclcpp::QoS`; `rclcpp::get_logging_directory` renamed; `rqt_gui_cpp/plugin.h` behind `__has_include`; and the 17 `tf2_ros/*.h` includes, which need Jazzy `tf2_ros` 0.36.13 or later (`buffer.hpp` first appears there), a constraint the plan must state and check against what Jazzy ships. Also new since part A, by the owner: build floors may be raised to what Jazzy supports (CMake 3.28 and C++20 are in).
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 08:42 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `728a723`
+
+The plan is rewritten for part B (part A merged as #255, `4fd89ca`); the Parts overview is kept and updated. Part B is 8 code commits in 18 files: (1) the 19 `tf2_ros/*.h` includes to `.hpp`, no guard (the `.hpp` names first exist in geometry2 0.36.13; Jazzy releases 0.36.23); (2) the 24 `ament_target_dependencies` calls to `target_link_libraries` (`${msgs_TARGETS}`, `pkg::pkg`, classic variables for `grid_map_ros` as s57_tools does); (3) `rclcpp::get_log_directory` and (4) `rqt_gui_cpp/plugin.hpp` behind `__has_include`; (5) `message_filters` `subscribe` with `rclcpp::QoS` chosen by a `requires` expression; (6-8) a header `camp_map/ros/tf2_ros_compat.h` detecting `RequiredInterfaces` (mru_transform's form, cause 14) for `CreateTimerROS`, `TransformListener` (newly found: the `shared_ptr` node does not compile on Rolling; `spin_thread = true` kept, with a new subscription-from-the-node test) and `MessageFilter`. A `tf2_ros/version.h` guard was rejected: Jazzy has it only from 0.36.22.
+
+Checked here on a scratch copy with all 8: syntax check 180/180 (Qt 5, C++20) and 176/180 (Qt 6, C++20; the 4 left are part C), nothing newly failing; the Jazzy branches compile against geometry2 0.36.23 and message_filters 4.11.18 headers and are the ones selected there. CMake configure on Rolling completes with no stand-in; generate stops only on the Qt 5/Qt 6 mix (part C). With a scratch-only Qt 6 swap it generates, and `test_topic_bridge` and `test_crash_handler` build and pass on Rolling; the new test fails when the listener is given `node.get()`. Nothing moved to part C or out. Jazzy machine list: 6 items in the plan. Owner question: keep the one new test in commit 7.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 08:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: ready
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `728a723`
+**Branch**: `feature/issue-248`
+**Repository**: rolker/camp
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | Part B only: 8 one-fix commits in 18 files, each a Rolling build break except commit 1 (warnings; host placed it here). |
+| Issue alignment | Good | Covers the Issue Review's part B list and the last Checkpoint's (24 calls, `CreateTimerROS`, `MessageFilter`, `subscribe` QoS, log directory, `plugin.hpp`, 19 `tf2_ros/*.h` lines with the 0.36.13 floor stated), plus `TransformListener`, which the syntax check found. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document; `.agents/README.md` is its guide). Design section: none." |
+| File targeting | Good | Re-counted at `4fd89ca`: 19 `tf2_ros/*.h` lines in 14 files (`buffer.h` 12, `transform_listener.h` 3, `create_timer_ros.h` 3, `message_filter.h` 1), 24 `ament_target_dependencies(` calls, and the sites `topic_bridge.h:125`, `tf_dispatcher.h:61`, `node_thread.cpp` 33/39 and 27/33, `test_topic_bridge.cpp:135/138`, `crash_log_path.cpp:8,22`, `rqt_helm_manager.h:4`. `rqt_helm_manager`'s sources never reach `tf2_ros_compat.h`. The executable gets `src/camp_map` through `camp_map_ros`. The test is the only target that needs the new include line. |
+| Consequences | Good | Two small consequences (findings 1 and 2) |
+| Principle alignment | Good | Each guard is the narrowest available test. The single forms are used where they exist. Commit 7 brings its test, settled by the host. |
+| ADR compliance | Good | camp ADR-0001: QoS, callback groups and `spin_thread = true` kept. ADR-0002: the header goes in `camp_map/ros`, the ROS library. #217: `camp_crash` untouched. ADR-0013: entries are kept in separate commits. |
+| ROS conventions | Good | Follows upstream's `NodeInterfaces` move (geometry2 0.45) and #415 cause 1's `${msgs_TARGETS}` / `pkg::pkg` form. Listener and timer QoS are the library defaults on both distros. |
+
+### Checks made for the host's questions
+
+1. **Same on Jazzy.** The Jazzy headers were read at the release tags: geometry2 0.36.23 and message_filters 4.11.18. rosdistro `jazzy/distribution.yaml` today lists geometry2 0.36.23-1, message_filters 4.11.18-1, rclcpp 28.1.23-1, rqt 1.6.4-1 and grid_map 2.2.2-2.
+   - **`requires` (commit 5).** Jazzy's `Subscriber::subscribe` takes only `rmw_qos_profile_t`, in four overloads, and `rclcpp::QoS` does not convert to it. The `requires` is false there and today's line is compiled. The expression sits in a constructor of a class template and names `subscriber_` (`Subscriber<MsgT>`), so it is a requires-expression inside a templated entity. Its invalid requirement yields `false`, not an ill-formed program ([expr.prim.req]), and the discarded `if constexpr` branch is not instantiated. This is valid C++20 for GCC 13 (Jazzy) and GCC 15. The effective QoS is the same: Jazzy turns the rmw profile back into `rclcpp::QoS` with `QoSInitialization::from_rmw`, which keeps history and depth.
+   - **Trait (commits 6-8).** No class in Jazzy's `transform_listener.hpp`, `create_timer_ros.hpp` or `message_filter.hpp` declares `RequiredInterfaces`. Rolling 0.46.5 declares it on all three. The trait therefore picks today's calls on Jazzy.
+   - **Listener behaviour.** The Rolling listener uses the same node and the same `spin_thread` path as Jazzy. A non-auto-added MutuallyExclusive group on the camp node is spun by its own `SingleThreadedExecutor` thread, and `buffer.setUsingDedicatedThread(true)` is set. The QoS is `DynamicListenerQoS(100)` and `StaticListenerQoS(100)`, transient-local, on both distros.
+   - **`MessageFilter` and `CreateTimerROS`.** On Rolling, `RequiredInterfaces` is `<Logging, Clock>` for `MessageFilter` and `<Base, Timers>` for `CreateTimerROS`: the same interfaces today's calls pass.
+   - **Guards (commits 3 and 4).** rclcpp 28.1.23 has no `log_directory.hpp`, and rqt 1.6.4's `rqt_gui_cpp` has only `plugin.h`. A future Jazzy backport of either header would still pick a working call. Rolling's `get_log_directory()` has the same contract (rcl-based, throws `RCLError`), so the existing `try` and `test_crash_handler` still apply.
+2. **CMake.** Jazzy's `ament_target_dependencies` was read on ament_cmake `jazzy`. For a package with `_TARGETS` it links exactly those, and the plan's `pkg::pkg` names equal `_TARGETS` on Rolling for every library package except `tf2_ros`, which adds `static_transform_broadcaster_node`, as the plan says; marine_colormap exports `marine_colormap::marine_colormap` on `jazzy`. For a classic package it adds `_DEFINITIONS`, `_INCLUDE_DIRS` (as **PUBLIC**) and the deduplicated `_LIBRARIES`. For `grid_map_ros`, Rolling 2.5.0 has empty `_DEFINITIONS`, `_LINK_FLAGS` and `_TARGETS`. Jazzy 2.2.2's `grid_map_ros/CMakeLists.txt` exports only include dirs, dependencies and libraries, so the plan's `PUBLIC` include plus `${grid_map_ros_LIBRARIES}` is the same set; #415 shows `PRIVATE` for geodesy, and `PUBLIC` is the one that keeps today's propagation from `camp_map_ros`. `_LIBRARIES` and `_INCLUDE_DIRS` already carry the transitive dependencies (the export-dependencies extras flatten them in).
+3. **`tf2_ros` 0.36.23.** Confirmed: rosdistro lists 0.36.23-1. The tag holds `buffer.hpp`, `transform_listener.hpp`, `create_timer_ros.hpp` and `message_filter.hpp`. None of the four is at 0.36.12; all four are at 0.36.13.
+4. **B/C boundary.** The 4 Qt 6 failures are Qt-only: `retrieveData(..., QVariant::Type)` in `map_item_mime_data.{h,cpp}`, which `map.cpp` and `layer_list.cpp` include, plus `surveypatterndetails`. They belong to part C. No other ROS API site was found: no other deprecated ROS `.h` include, `pluginlib/class_list_macros.hpp` is already used, and the launch file uses the current `Node(executable=...)`. Nothing in B belongs to C.
+5. **Method.** The method is sound for what it claims. The syntax check runs with one shared include set, so a per-target include gap shows up only in the two tests built and in the Jazzy build. That build is item 2 of the Jazzy list.
+
+### Findings
+
+1. **[Consequences] Minor**: `test/test_crash_handler.cpp:532` names `rclcpp::get_logging_directory()`. On Rolling, commit 3 makes that name wrong. In commit 3, reword it to "the rclcpp log-directory call". `crash_log_path.h:50` names the rcl function, which is still true.
+2. **[CMake] Minor**: `tf2` has no `find_package`, and `visualization_msgs` is found only under `BUILD_TESTING`. Both are found today through `tf2_ros` and `grid_map_ros`. Before, the macro stopped configure on a package it could not find. After the change, an unfound `tf2::tf2` fails at generate, but an empty `${visualization_msgs_TARGETS}` (executable, tests off) is dropped without a word. Either add `find_package(tf2 REQUIRED)` and move `find_package(visualization_msgs REQUIRED)` to the top in commit 2, or state the transitive reliance in the commit message.
+3. **[CMake] Info**: on Rolling, `${grid_map_ros_LIBRARIES}` has 1387 entries, 320 of them unique and none of them keywords. The macro deduplicated the list; the plain variable does not, so the link command for the 6 targets gets longer. The link set is the same, and s57_tools does the same. Jazzy item 3 compares sets, so no action is needed.
+4. **[Verification] Info**: the macro's dropped `PRIVATE` include directories, sorted in ament order, change the compile include order. Jazzy item 3 should also diff the include flags before and after the cherry-pick (`flags.make` or `compile_commands.json`), not only `link.txt`.
+5. **[Verification] Info**: the new listener test reads the ROS graph. If it uses `get_subscriptions_info_by_topic` or something similar, it should wait with a bounded poll, not read once. On Jazzy CI the default RMW may differ from the one used here.
+
+### Summary
+
+Ready. Each of the 8 commits picks today's exact call on Jazzy. This was checked against the released Jazzy headers. The Rolling branches keep the same node, thread and QoS. The CMake rewrite links the same set the Jazzy macro linked. The two minor items are one-line additions inside commits 2 and 3.
+
+### Recommended Actions
+
+- [ ] Commit 3: reword the `get_logging_directory` mention in `test_crash_handler.cpp:532`.
+- [ ] Commit 2: `find_package(tf2 REQUIRED)` and an unconditional `find_package(visualization_msgs REQUIRED)`, or say in the message that both are found transitively.
+- [ ] Jazzy list item 3: also diff the compile include flags.
+- [ ] New test: poll the graph with a timeout.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict ready; its findings are corrections for the implementation)
+**After**: plan
+**Decision**: proceed
+
+Plan `728a723`, Plan Review `7e77c14` (ready). Corrections: (1) reword `test/test_crash_handler.cpp:532` in commit 3; (2) in commit 2, add `find_package(tf2 REQUIRED)` and move `find_package(visualization_msgs REQUIRED)` out of the tests-only block, so a missing package stops configure as the old macro did (code, not a commit-message note: the old behaviour was a hard stop); (4) the Jazzy list compares compile include flags as well as link lines; (5) the new listener test waits for the ROS graph with a time limit. Finding 3 (longer link line from `grid_map_ros`) is information only. The new test in commit 7 stays (host decision, recorded earlier).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 09:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `ff119b1`
+
+Part B of #248: the ROS API changes Rolling needs, each written so it also builds on Jazzy. These are the plan's 8 code commits (`728a723`), in the plan's order, one fix each. The Checkpoint's corrections are in commits 2, 3 and 7. No `.agent/` file is in a code commit. This entry is the only record commit.
+
+### Commits
+
+| # | Hash | Subject |
+|---|---|---|
+| 1 | `12955f3` | Include the tf2_ros headers by their .hpp names |
+| 2 | `d5ead85` | Link the ROS dependencies with target_link_libraries |
+| 3 | `a4c1801` | crash_log_path: use Rolling's log-directory function |
+| 4 | `52c719c` | rqt_helm_manager: include plugin.hpp on Rolling |
+| 5 | `8dd4f95` | topic_bridge: pass rclcpp::QoS to subscribe on Rolling |
+| 6 | `3e54909` | tf2_ros_compat.h: build CreateTimerROS from node interfaces |
+| 7 | `21709cb` | Construct the TransformListener on the node itself on both distros |
+| 8 | `ff119b1` | tf_dispatcher: build the MessageFilter from node interfaces on Rolling |
+
+What each commit does:
+1. Renames 19 includes in 14 files to the `.hpp` form: `buffer` (12), `transform_listener` (3), `create_timer_ros` (3), `message_filter` (1). There is no guard. This raises the Jazzy floor to `tf2_ros` 0.36.13.
+2. Replaces the 24 `ament_target_dependencies` calls with plain-signature `target_link_libraries`:
+   - message packages link `${pkg_TARGETS}`;
+   - library packages link `pkg::pkg`;
+   - `grid_map_ros` has no CMake target, so its 6 users get `target_include_directories(T PUBLIC ${grid_map_ros_INCLUDE_DIRS})` and `${grid_map_ros_LIBRARIES}`.
+
+   Correction 2 is in this commit: `find_package(tf2 REQUIRED)` is added, and `find_package(visualization_msgs REQUIRED)` moves from the tests-only block to the top. The comment above `camp_map_ros`'s link line no longer names the macro.
+3. Guards `crash_log_path.cpp` with `__has_include("rclcpp/log_directory.hpp")`: Rolling calls `get_log_directory()`, and the `#else` branch keeps today's include and `get_logging_directory()`. Correction 1 is in this commit: `test_crash_handler.cpp:532` now says "the rclcpp log-directory call".
+4. Guards the `rqt_helm_manager.h` include with `__has_include(<rqt_gui_cpp/plugin.hpp>)`, falling back to `plugin.h`.
+5. In `topic_bridge.h`, an `if constexpr (requires { subscriber_.subscribe(node_, topic, qos, options); })` picks the `rclcpp::QoS` call. The `else` branch is today's `get_rmw_qos_profile()` call.
+6. Adds a new header, `src/camp_map/ros/tf2_ros_compat.h`. It holds:
+   - the trait `TakesNodeInterfaces<T>`, which tests `std::void_t<typename T::RequiredInterfaces>`;
+   - `makeCreateTimerROS(node)`, a template so that both branches are dependent.
+
+   The 3 call sites use it. `test_topic_bridge` gets `src/camp_map` on its include path.
+7. Adds `makeTransformListener(buffer, node, spin_thread)` to the same header. On Rolling it calls `(buffer, *node, spin_thread)`, on Jazzy `(buffer, node, spin_thread)`. It returns `unique_ptr`, so the members keep their types. The 3 sites pass `spin_thread = true`. Correction 4 is in this commit: the new test `TopicBridgeTest.transformListenerSubscribesFromTheNodeItself` polls `get_subscriptions_info_by_topic("/tf")` through the file's `waitForUntil` with a 10 s limit, and expects a subscription from the fixture's node.
+8. In `tf_dispatcher.h`, `if constexpr (tf2_ros_compat::TakesNodeInterfaces<Filter>::value)` builds the filter with `(*buffer_, frame, queue, *node_, timeout)`. The `else` branch is today's call with the logging and clock interfaces.
+
+The branch changes 19 files (18 modified, 1 new; 380 lines added, 232 removed). The plan listed 18: the extra file is `test/test_crash_handler.cpp`, from correction 1.
+
+### Before/after: per-file `g++ -fsyntax-only` over 180 `.cpp` files
+
+The script was rebuilt in the scratchpad from part A's method:
+- `-std=gnu++NN -fsyntax-only -fPIC`;
+- Rolling includes;
+- `marine_ais_msgs`, `marine_colormap` and `marine_colormap_widgets` built into the scratchpad;
+- `uic` and `moc` regenerated into a fresh output directory on every run;
+- `xargs -P 4`.
+
+Before is `4fd89ca`. After is `ff119b1`, run from a `git archive` of each commit.
+
+| Configuration | Pass at `4fd89ca` | Pass at `ff119b1` | Newly failing | Still failing | `tf2_ros` `#warning` |
+|---|---|---|---|---|---|
+| Qt 5.15, C++20 | 173 / 180 | **180 / 180** | none | none | 102 → 0 |
+| Qt 6.10, C++20 | 169 / 180 | 176 / 180 | none | 4, all part C: `map_item_mime_data`, `map`, `layer_list`, `surveypatterndetails` | 102 → 0 |
+| Qt 5.15, C++17 | 170 / 180 | 173 / 180 | none | 7: Rolling's `message_filters` and `class_loader` headers need C++20, and commit 5 uses `requires`. This is not a target configuration; it is kept for comparison with part A. | 102 → 0 |
+
+Both C++20 configurations now pass these 7 files: `crash_log_path`, `rqt_helm_manager`, both `node_thread`, `collision_monitor`, `footprint` and `test_topic_bridge`. These are the plan's numbers exactly.
+
+**Per commit:** the full 180-file run in all three configurations, before = the parent commit. No commit made a file fail that passed before.
+
+| Commit | Change in the two C++20 configurations |
+|---|---|
+| 1 | No pass/fail change. The `tf2_ros` `#warning` count drops from 102 to 0 in each configuration. |
+| 2 | CMake only; checked by the configure runs below. |
+| 3 | `crash_log_path` now passes, in all three configurations. |
+| 4 | `rqt_helm_manager` now passes. |
+| 5 | No file passes yet: its files still fail on later sites. The `subscribe`/`rmw_qos` error in `collision_monitor.cpp` goes from 1 to 0. |
+| 6 | No file passes yet. `node_thread.cpp` drops from 6 errors to 4, and its `CreateTimerROS` errors are gone. |
+| 7 | Both `node_thread` files now pass, in all three configurations. |
+| 8 | `collision_monitor`, `footprint` and `test_topic_bridge` now pass. |
+
+### Other checks
+
+- **The Jazzy branches, against Jazzy headers.** I fetched the headers of geometry2 tag `0.36.23` and message_filters tag `4.11.18` into the scratchpad and put them before Rolling's include directories (rclcpp is still Rolling's). Five files compile against them on the finished branch: both `node_thread.cpp`, `test_topic_bridge.cpp`, `collision_monitor.cpp` and `footprint.cpp`.
+- **Which branch is selected.** A probe with `static_assert`s shows that the trait (`CreateTimerROS`, `TransformListener`, `MessageFilter<PointStamped>`) and the `subscribe` `requires` are false with the Jazzy headers and true with Rolling's.
+- **Not checked this way:** commits 3 and 4. Jazzy's rclcpp and rqt_gui_cpp headers were not mixed in, and their `#else` branches are today's unchanged lines.
+- **CMake configure on Rolling** (CMake 4.2.3), at `ff119b1`, with tests ON and with tests OFF:
+  - Configure completes with no stand-in. At `4fd89ca` it stops at `CMakeLists.txt:206` with "Unknown CMake command `ament_target_dependencies`".
+  - Generate fails only on the two Qt 5/Qt 6 mix errors (`INTERFACE_QT_MAJOR_VERSION` for `rqt_helm_manager` and `camp_map`). Those are part C.
+  - The only warning is CMP0167 (FindBoost), which comes from `filters`' export file, not from camp.
+- **Throwaway Qt 6 build** (scratchpad copy of `ff119b1` with `Qt5` changed to `Qt6` in `CMakeLists.txt`; that is part C's job and is not proposed here):
+  - It configures and generates with no error with tests ON and with tests OFF.
+  - With tests OFF, the executable's `link.txt` names every package except `tf2_geometry_msgs`. That package is an INTERFACE (header-only) target on Rolling, so it appears in `flags.make` and not in the link line.
+  - `make -j4 test_topic_bridge test_crash_handler` built with 0 warnings under `-Wall -Wextra -Wpedantic`.
+  - Run with `QT_QPA_PLATFORM=offscreen`, localhost discovery, the default RMW and `ROS_DOMAIN_ID` 87: `test_topic_bridge` passed 14/14 (the new test included; 5 repeats of the whole suite passed, and 20 repeats of the new test passed). `test_crash_handler` passed 12/12.
+- **Mutation check of the new test:** I changed the Rolling branch of `makeTransformListener` to `node.get()`, the form that compiles silently and is wrong. The test failed: "no /tf subscription on /camp_topic_bridge_test_0", after the 10 s limit. With the original restored it passed in 15 ms. This was done in the scratch copy only.
+- `cmake -DSOURCE_DIR=. -P cmake/check_worker_alt_stacks.cmake`: "OK — 8 file(s) starting worker threads, all guarded".
+- `git diff --check 4fd89ca ff119b1`: clean.
+
+**Not built or run:**
+- Nothing was built on Jazzy, and no Jazzy compiler (GCC 13) or CMake (3.28) was used.
+- Nothing on the branch itself was built: the build above is a scratch Qt 6 copy, a stand-in for part C. It is not a claim about part C.
+- Only `test_topic_bridge` and `test_crash_handler` were built and run. The executable, `camp_map`, `camp_map_ros`, `rqt_helm_manager` and the other tests were not built.
+- The application was not started.
+- `pre-commit` hooks did not run: none are installed in the clone.
+
+### Left for the Jazzy machine (list for the pull request body)
+
+1. Check that `ros-jazzy-tf2-ros` is 0.36.13 or later (Jazzy releases 0.36.23). Commit 1 does not build against older releases.
+2. Cherry-pick the 8 code commits onto `jazzy`, after part A's backport, and run `colcon build --packages-up-to camp`. This is the real compile of every `#else`/Jazzy branch:
+   - `get_logging_directory`;
+   - `plugin.h`;
+   - the `rmw_qos_profile_t` subscribe;
+   - the two-pointer `CreateTimerROS`;
+   - the pointer `TransformListener`;
+   - the interface-pointer `MessageFilter`.
+
+   It also shows that the trait picks them: Jazzy declares no `RequiredInterfaces`, and a wrong pick would not compile.
+3. Before and after the cherry-pick, compare for `CCOMAutonomousMissionPlanner` and `camp_map_ros`:
+   - the libraries on the link lines (`build/camp/CMakeFiles/<target>.dir/link.txt`); the expected result is the same set, order aside;
+   - the compile include flags (`flags.make`, or `compile_commands.json`, which `build.sh` exports). The macro added the targets' include directories as `PRIVATE`, in ament order, and that is gone. The set should be the same, but the order may change.
+
+   Also check that configure and generate give no new warning or error.
+4. Run `colcon test --packages-select camp`: all tests, in particular:
+   - `test_topic_bridge`, including the new `transformListenerSubscribesFromTheNodeItself`, which polls the ROS graph for up to 10 s (watch it under Jazzy's default RMW);
+   - `test_crash_handler` (`crash_log_path`);
+   - `test_transform_cache`;
+   - `check_crash_lib_deps`;
+   - `check_dynamic_symbols`.
+5. Start the application once. The TF-gated displays (footprint, collision monitor) should still update, and `rqt --list-plugins` or the rqt menu should still show the helm manager plugin.
+6. Check that CI (`ros:jazzy-ros-core`) is green on the backport branch.
+
+### Proposed issues (not filed)
+
+1. **camp: replace the deprecated free `rclcpp::spin_some` in `test_grid_layer_visibility`** (`test/test_grid_layer_visibility.cpp:106,466`). It is a Rolling deprecation warning; use `SingleThreadedExecutor::spin_some`. This one comes from the plan.
+2. **camp: `ament_export_targets(export_camp HAS_LIBRARY_TARGET)` has no `ament_export_dependencies`.** The exported `rqt_helm_manager` target names `rclcpp::rclcpp`, `tf2_ros::tf2_ros`, `rqt_gui_cpp::rqt_gui_cpp` and `marine_interfaces` targets. A downstream `find_package(camp)` would not find those packages for itself. This was already true before this branch (the macro linked the same targets). No package uses camp's export today, so the gap has no effect yet.
+
+Nothing else differed from the plan, apart from the Checkpoint's four corrections, which are in.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 12:12 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-248 at `1d21e36`
+**Base**: origin/rolling
+**Depth**: Standard (reason: CMakeLists.txt build-system change across 21 files, +662 -331 including records)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Specialists: static analysis (cppcheck on the changed C++ files; no finding on a changed line), governance, plan drift (matches the plan; the one extra file, `test/test_crash_handler.cpp`, is the recorded correction 1), Claude adversarial (no must-fix: it compiled the changed translation units and an instantiation of both `if constexpr` sites against /opt/ros/rolling, and checked the Rolling signatures), cross-model gemini and codex (both completed).
+
+Rejected cross-model findings: gemini's C++17 `requires` concern (C++20 is the floor since part A, `CMakeLists.txt:5`); gemini's claim that Jazzy's rqt_gui_cpp has no `rqt_gui_cpp::rqt_gui_cpp` target (the rqt `jazzy` branch does `ament_export_targets(export_rqt_gui_cpp)`); `package.xml` entries for `visualization_msgs` (part C's list); null-node checks, PUBLIC vs PRIVATE grid_map include dirs and header coupling (no effect).
+
+Not compiled: `./build.sh` stops at `find_package(marine_ais_msgs)` because the hosted Rolling core install does not have that package (the core layer's 2026-11-24 build was interrupted). That is a gap in this instance, not a defect of the branch. The branch was not compiled here as a package. The adversarial pass ran per-file `g++ -fsyntax-only` checks against the Rolling headers only.
+
+### Findings
+- [ ] (suggestion) Enforce the new Jazzy floor at configure time with `find_package(tf2_ros 0.36.13 REQUIRED)` (tf2_ros ships a ConfigVersion file), instead of leaving it to a missing-header error. Source: codex — `CMakeLists.txt:36`
+- [ ] (suggestion) The new listener test exercises the helper through the fixture, not `NodeThread`. A future `node_.get()` regression in either `node_thread.cpp` would compile on Rolling and still pass this test. Source: codex — `test/test_topic_bridge.cpp:573`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round-1 pre-push review approved, no must-fix, ship recommended)
+**After**: publish
+**Decision**: publish
+
+Part B published to `rolling` as "Part of #248". The two codex suggestions (configure-time tf2_ros 0.36.13 floor, CMakeLists.txt:36; the listener test not exercising NodeThread, test/test_topic_bridge.cpp:573) stay open for triage and the owner's findings/merge question. Not compiled as a package on this machine: the hosted Rolling core and ui layers lack marine_ais_msgs and marine_colormap, and ros-rolling-sound-play is not installed; part A (PR 255) was merged on the same footing.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #257 at `f9b1bf1`
+**Sources**: 1 (Local Review (Pre-Push) @ `1d21e36`, covers `f9b1bf1` via bookkeeping; no GitHub reviews or conversation comments; no Copilot review requested)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No check ran on the head: camp's CI has no `rolling` trigger yet (part D). Both open suggestions re-checked against the code at `f9b1bf1`; both stand, neither is a must-fix.
+
+### Findings
+- [x] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `find_package(tf2_ros REQUIRED)` carries no version, so a Jazzy install older than 0.36.13 fails at the first `tf2_ros/*.hpp` include instead of at configure time. Fix: `find_package(tf2_ros 0.36.13 REQUIRED)`; tf2_ros's `tf2_rosConfig-version.cmake` accepts any newer version (checked in /opt/ros/rolling, 0.46.5), so Rolling and Lyrical still configure. — `CMakeLists.txt`
+- [x] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `transformListenerSubscribesFromTheNodeItself` checks the fixture's listener (`test/test_topic_bridge.cpp:138`), not either `NodeThread`; both `node_thread.cpp` call `tf2_ros_compat::makeTransformListener(*buffer_, node_, true)` today, so they are correct, but a later direct `node_.get()` there would compile on Rolling and pass this test. Fix: construct a `NodeThread` (or the camp_map one) in a test and assert the same /tf subscription on its node, or record the gap in the test comment. — `test/test_topic_bridge.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two valid suggestions, each a small change; fixing them is cheaper than carrying them, and merging past open findings is the owner's alone)
+**After**: findings
+**Decision**: address
+
+Fix both open suggestions of the Integrated Review: (1) find_package(tf2_ros 0.36.13 REQUIRED) in CMakeLists.txt; (2) a test that builds a NodeThread and checks its own node subscribes to /tf (or, if a NodeThread cannot be built in the test without large scaffolding, a narrower test or a stated gap in the test comment, with the reason).
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 12:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+
+**PR**: #257 at `be200a1`
+**Addressed**: Integrated Review at `f9b1bf1` (2026-12-03 12:15 -05:00)
+**Commits**: `32b2f76`, `be200a1`
+
+### Actions
+- [x] `find_package(tf2_ros 0.36.13 REQUIRED)`, with a comment naming why 0.36.13 (first Jazzy release with the `tf2_ros/*.hpp` headers); the config-version file in /opt/ros/rolling (0.46.5) accepts any lower requested version, so Rolling and Lyrical still configure — `CMakeLists.txt:33` (`32b2f76`)
+- [x] New `test_node_thread` executable (`test/test_node_thread.cpp`, CMake block after `test_topic_bridge`): runs the real `camp_ros::NodeThread::start()` (camp's, `src/camp/ros/node_thread.cpp`) on a thread, takes the node from `started()` through a direct connection, asserts a /tf subscription on that node, then `rclcpp::shutdown()` stops the executor and the test checks `shuttingDown()` fired. Its own executable because stopping NodeThread needs `rclcpp::shutdown()`, which would end later tests in `test_topic_bridge`. The fixture test's comment now says it covers the fixture only and points here. camp_map's NodeThread is not covered (same `makeTransformListener` call; it lives in `camp_map_ros`, whose dependencies cannot build here) — `test/test_node_thread.cpp`, `test/test_topic_bridge.cpp:567`, `CMakeLists.txt` (`be200a1`)
+
+### Checks
+- `g++ -fsyntax-only -std=c++20 -fPIC -Wall -Wextra -Wpedantic` against /opt/ros/rolling headers and Qt 5, with the test target's include dirs: `test/test_node_thread.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp/ros/ros_context.cpp` all clean.
+- Built and ran the new test outside the package with a throwaway CMake project in the session scratchpad (rclcpp, `tf2_ros 0.36.13` find, Qt5 Core, GTest, AUTOMOC, camp_crash from source), Rolling, `ROS_DOMAIN_ID=77`: `[  PASSED  ] 1 test` (35 ms). Mutation check: with the listener built as `TransformListener(*buffer_, node_.get())` in a scratch copy of node_thread.cpp, it fails with `no /tf subscription on /camp; subscribers seen: //transform_listener_impl_...`. Scratch removed.
+- Not compiled: the camp package itself and its CMakeLists.txt as a whole (marine_ais_msgs, marine_colormap, sound_play missing here); `test_topic_bridge.cpp` changed in a comment only. Jazzy not built here; the test uses only APIs the existing fixture test already uses on Jazzy (`get_subscriptions_info_by_topic`) and NodeThread's unchanged signals.
+- Pre-commit hooks ran on both commits (no skips). Both fix commits touch code only, for cherry-pick to `jazzy`.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 12:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #257 at `6fadeae`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) package.xml does not declare tf2_ros (now required at >= 0.36.13 by find_package) or visualization_msgs, both used directly; add `<depend version_gte="0.36.13">tf2_ros</depend>` and `<depend>visualization_msgs</depend>` — `package.xml:42`, `CMakeLists.txt:35`
+- [ ] (suggestion) test_node_thread matches any /tf subscriber named /camp, so a running CAMP in the same ROS domain could mask a hidden-node regression; isolate the domain or use a unique node name in the test — `test/test_node_thread.cpp:87`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #257 at `6fadeae`
+**Sources**: 1 (Local Review @ `6fadeae`, codex, covers `a861ea5` via bookkeeping); GitHub: 0 reviews, 0 comments, 0 check-runs
+**Cross-source confirmations**: 0
+**CI**: none
+
+Both findings of the earlier Integrated Review (`find_package(tf2_ros 0.36.13 REQUIRED)`, a `NodeThread` test) were fixed in `32b2f76` and `be200a1` and closed by the Implementation entry; the Local Review (Pre-Push) @ `1d21e36` is stale (code changed since) and already ruled on. No CI ran: camp has no `rolling` trigger until part D.
+
+### Findings
+- [x] (suggestion, Local Review @ `6fadeae` via bookkeeping, codex; defer to part C) `package.xml` (format 2) declares neither `tf2_ros` nor `visualization_msgs`, both used directly, and part B's `find_package(tf2_ros 0.36.13 REQUIRED)` adds a version floor that rosdep and bloom cannot see. Valid, but the plan's part C row already owns `package.xml` format 3 and the missing entries (`qt_gui_cpp`, `rclcpp`, `tf2_ros`, `visualization_msgs`, ...); that row does not name the floor. Action in part B: no `package.xml` edit; record in the part C list (PR body / handoff) that the `tf2_ros` entry must be `<depend version_gte="0.36.13">tf2_ros</depend>`, matching `CMakeLists.txt:33`. — `package.xml`, `CMakeLists.txt`
+- [x] (suggestion, Local Review @ `6fadeae` via bookkeeping, codex) `transformListenerSubscribesFromCampsNode` matches a `/tf` subscriber by name and namespace (`/camp`), and `NodeThread` names its node `camp` (`src/camp/ros/node_thread.cpp:27`). A running CAMP in the same ROS domain, which is the usual case on a developer machine, has a `/camp` node with a `/tf` subscription, so a hidden-node regression in `NodeThread` would still pass. Fix: in the test's `main`, give the node a unique name with a global remap before `rclcpp::init`, for example append `--ros-args -r __node:=camp_node_thread_test_<pid>` to argv (as `test_topic_bridge`'s fixture already uses a unique node name), and check that `get_name()` returned the remapped name so the test cannot silently fall back to `camp`; or register it with `ament_add_ros_isolated_gtest` (ament_cmake_ros) for a private domain. — `test/test_node_thread.cpp:73`, `CMakeLists.txt:515`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:21 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two valid suggestions, each a few lines; merging past open findings is the owner's alone)
+**After**: findings
+**Decision**: address
+
+Fix both open suggestions of the newest Integrated Review: (1) package.xml: add `<depend version_gte="0.36.13">tf2_ros</depend>` and `<depend>visualization_msgs</depend>` now (the smallest entries that match what this PR's CMakeLists.txt requires; the format-3 conversion and the other missing entries stay in part C), in its own code-only commit; (2) test_node_thread: make it unable to pass on another process's /camp node, e.g. a unique node name by remap before rclcpp::init with an assert on get_name(), or ament_add_ros_isolated_gtest if available on both Rolling and Jazzy.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 12:24 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a4a93d350469ff4a8, resume 1 of 3)
+
+**PR**: #257 at `00b365e`
+**Addressed**: Integrated Review at `6fadeae` (2026-12-03 12:21 -05:00)
+**Commits**: `5312195`, `00b365e`
+
+### Actions
+- [x] `package.xml`: added `<depend version_gte="0.36.13">tf2_ros</depend>` (with a comment matching `CMakeLists.txt:33`) and `<depend>visualization_msgs</depend>`, as the Checkpoint (`e980995`, after: findings, address) decided, instead of the review's deferral. The format 3 conversion and the other missing entries (`qt_gui_cpp`, `rclcpp`, ...) are still part C's — `package.xml:44` (`5312195`)
+- [x] `test_node_thread`: `main()` runs `InitGoogleTest` first, then appends `--ros-args -r __node:=camp_node_thread_test_<pid>` and calls `rclcpp::init`. The test does `ASSERT_EQ(node->get_name(), expected_node_name)`, so it cannot fall back to matching `/camp`. I chose the remap over `ament_add_ros_isolated_gtest`: it needs no new test dependency and the same call works on Jazzy — `test/test_node_thread.cpp` (`00b365e`)
+
+### Checks
+- `package.xml`: `xmllint --noout` clean. `catkin_pkg.parse_package` reads `tf2_ros` with `version_gte` 0.36.13, and `visualization_msgs`.
+- `g++ -fsyntax-only -std=c++20 -fPIC -Wall -Wextra -Wpedantic` on `test/test_node_thread.cpp` against the Rolling and Qt 5 headers: clean.
+- Built the test again with a throwaway CMake project in the scratchpad (with `-Wall -Wextra -Wpedantic`: no warnings). It builds two executables, one with the real `node_thread.cpp` and one with a scratch copy that builds the listener from `node_.get()`. Ran on Rolling with `ROS_DOMAIN_ID=78`:
+  - Real `node_thread.cpp`: passes, both alone and with a decoy rclpy `/camp` node subscribed to /tf.
+  - `node_.get()` copy: fails both ways. With the decoy running it reports `no /tf subscription on /camp_node_thread_test_<pid>; subscribers seen: //camp //transform_listener_impl_...`, so the decoy is seen and does not fool it.
+  - The hidden listener node keeps its own name, so the global remap does not mask the regression.
+  - The scratch project and the decoy are removed, and the decoy process is stopped.
+- Not compiled: the camp package and its full CMakeLists.txt (marine_ais_msgs, marine_colormap and sound_play are missing here). No Jazzy build here.
+- Every pre-commit hook ran on both code commits. Both are code only, for cherry-pick to `jazzy`.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 12:31 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #257 at `f81ae51`
+**Depth**: Deep (reason: whole-diff classification, 23 files +952 -332 with a build-system change; PR-mode round 2, so the full dispatch runs)
+**Must-fix**: 0 | **Suggestions**: 1
+
+Specialists: static analysis (xmllint on `package.xml` clean; cppcheck not installed here), governance (no concern; the `package.xml` edit follows the Checkpoint at `e980995`, which overrode the part C deferral and is recorded in the Implementation entry), plan drift (none beyond that recorded decision), Claude adversarial (no findings: it checked that argv outlives `rclcpp::init`, that a repeated `--ros-args` parses, and that tf2_ros gives its hidden listener node a local `__node` remap, which rcl applies before the global one, so the test still catches the regression), cross-model gemini and codex (both completed).
+
+Rejected cross-model findings: gemini's claim that the global `__node` remap could rename the hidden listener node (the local remap takes precedence; the Implementation's decoy and mutation runs also show it); gemini's C++17 `requires` concern (C++20 since part A, rejected before); gemini's `${grid_map_ros_TARGETS}` and PUBLIC include dirs (exported targets are already appended to `_LIBRARIES`; PUBLIC was rejected before); codex's direct `visualization_msgs` link on `camp_map_ros` (the old `ament_target_dependencies` list did not have it either, so nothing regressed); codex's `--gtest_repeat` concern for test_node_thread (ament never repeats; below threshold).
+
+### Findings
+- [ ] (suggestion, codex; already there before this PR, so a follow-up rather than part B) `transform_listener_` is declared before `buffer_` in both `node_thread.h`, so the buffer is destroyed before the listener joins its own spin thread. A TF callback still running at teardown could touch a freed Buffer. Other `shared_ptr` owners and the earlier `rclcpp::shutdown` make it unlikely in practice. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:32 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #257 at `f81ae51`
+**Sources**: 1 (Local Review @ `f81ae51`, exact; the local record commit `9a8ec8b` on top is bookkeeping only); GitHub: 0 reviews, 0 comments, 0 check-runs
+**Cross-source confirmations**: 0
+**CI**: none
+
+Both findings of the previous Integrated Review (@ `6fadeae`) were fixed in `5312195` and `00b365e` and closed by the Implementation entry; the Local Review (Pre-Push) @ `1d21e36` and Local Review @ `6fadeae` are stale and already ruled on. No CI ran: camp has no `rolling` trigger until part D. No must-fix is open.
+
+The one open suggestion is valid on its merits: members are destroyed in reverse declaration order, so `buffer_` (declared after `transform_listener_`) is released first. In practice the `Buffer` usually outlives the listener, because `started()` hands `buffer_` to other `shared_ptr` owners and `rclcpp::shutdown` runs earlier. It is pre-existing: neither `node_thread.h` is in this PR's diff (last changed in `675c6f1`), and this PR's `makeTransformListener(*buffer_, node_, true)` keeps the old spin-thread default. It is outside part B's scope (ROS API changes for Rolling). It stays open here and is not fixed in part B; whether to open a follow-up issue is the owner's decision.
+
+### Findings
+- [x] (suggestion, Local Review @ `f81ae51`, codex; pre-existing, out of part B scope, follow-up issue is the owner's call) `transform_listener_` is declared before `buffer_`, so the buffer is destroyed before the listener stops its spin thread; a TF callback running at teardown could touch a freed `Buffer`. Fix: declare `buffer_` before `transform_listener_`. — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30`
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the one open finding is a two-line declaration swap that removes a use-after-free window at teardown; merging past it is the owner's alone, fixing it costs less than a follow-up issue)
+**After**: findings
+**Decision**: address
+
+Swap the declarations of `buffer_` and `transform_listener_` in src/camp/ros/node_thread.h and src/camp_map/ros/node_thread.h so the listener (and its spin thread) is destroyed before the buffer. One code-only commit, valid on Jazzy.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 12:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a4a93d350469ff4a8, resume 2 of 3)
+
+**PR**: #257 at `05253da`
+**Addressed**: Integrated Review at `f81ae51` (2026-12-03 12:32 -05:00)
+**Commits**: `05253da`
+
+### Actions
+- [x] Declared `buffer_` before `transform_listener_` in both NodeThread headers, with a comment saying why. The listener and its spin thread are now destroyed before the buffer. Neither `NodeThread::NodeThread()` has a member-initializer list, so nothing depended on the old order — `src/camp/ros/node_thread.h:31`, `src/camp_map/ros/node_thread.h:30` (`05253da`)
+
+### Checks
+- `g++ -fsyntax-only -std=c++20 -fPIC -Wall -Wextra -Wpedantic -Wreorder` against the Rolling and Qt 5 headers: `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp` and `test/test_node_thread.cpp` all clean, with no warnings.
+- Built `test_node_thread` again with a throwaway CMake project in the scratchpad (`-Wall -Wextra -Wpedantic`: no warnings), on Rolling with `ROS_DOMAIN_ID=79`:
+  - The real `node_thread.cpp` passes in each of 3 runs, which includes the new teardown order.
+  - The `node_.get()` scratch copy still fails (`subscribers seen: //transform_listener_impl_...`).
+  - The scratch project is removed.
+- Not compiled: the camp package and its full CMakeLists.txt (marine_ais_msgs, marine_colormap and sound_play are missing here); camp_map's NodeThread is checked for syntax only. No Jazzy build here.
+- Every pre-commit hook ran. The commit is code only, for cherry-pick to `jazzy`.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 12:34 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a5530e23df5d824c9, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #257 at `05253da`
+**Depth**: Deep (reason: round 3 convergence check per handoff)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Scope: the previous Local Review's one suggestion and `git diff f81ae51 05253da -- ':!.agent'` (both `node_thread.h`). Cross-model: skipped (round-3 convergence check, per handoff). The fix declares `buffer_` before `transform_listener_` in both headers, so the listener and its spin thread are destroyed first. Neither `NodeThread` constructor has a member initializer list, so the new order cannot trigger `-Wreorder`. Both `start()` bodies assign the members in the same order as before. Static analysis: no linter profile ran on the two headers (cppcheck is not installed here); governance and plan drift: no concern.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:35 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a59c9aad9ace84906, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #257 at `bfce7f8`
+**Sources**: 1 (Local Review @ `05253da`, covers `bfce7f8` and the local record `4f9e938` via bookkeeping); GitHub: 0 reviews, 0 comments, 0 check-runs
+**Cross-source confirmations**: 0
+**CI**: none
+
+The one open suggestion of the previous Integrated Review (@ `f81ae51`, member order in both `node_thread.h`) was fixed in `05253da`, as the Checkpoint at `5f25dc5` decided, and closed by the Implementation entry. I checked the diff: `buffer_` is now declared before `transform_listener_` in `src/camp/ros/node_thread.h` and `src/camp_map/ros/node_thread.h`, so the listener and its spin thread are destroyed first. `context_` keeps its place, last. The Local Review @ `05253da` approved it with 0 must-fix and 0 suggestions. The earlier entries @ `1d21e36`, `6fadeae` and `f81ae51` are stale and already ruled on. No CI ran: camp has no `rolling` trigger until part D.
+
+### Findings
+No open findings.
+
+### False positives
+None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:37 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: merge
+**Decision**: merge
+
+Asked "Merge camp#257 into `rolling` now?" with: all reviews clean (codex cold read, gemini, Claude; nothing open), no CI (no `rolling` trigger until part D), the package not built as a whole on this machine (only test_node_thread built and run, plus per-file syntax checks), and that the merge is into `rolling` so issue 248 stays open. The owner answered: "Merge (Recommended)".
