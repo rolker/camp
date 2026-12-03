@@ -576,3 +576,22 @@ Not compiled: `./build.sh` stops at `find_package(marine_ais_msgs)` because the 
 **Decision**: publish
 
 Part B published to `rolling` as "Part of #248". The two codex suggestions (configure-time tf2_ros 0.36.13 floor, CMakeLists.txt:36; the listener test not exercising NodeThread, test/test_topic_bridge.cpp:573) stay open for triage and the owner's findings/merge question. Not compiled as a package on this machine: the hosted Rolling core and ui layers lack marine_ais_msgs and marine_colormap, and ros-rolling-sound-play is not installed; part A (PR 255) was merged on the same footing.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 12:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #257 at `f9b1bf1`
+**Sources**: 1 (Local Review (Pre-Push) @ `1d21e36`, covers `f9b1bf1` via bookkeeping; no GitHub reviews or conversation comments; no Copilot review requested)
+**Cross-source confirmations**: 0
+**CI**: none
+
+No check ran on the head: camp's CI has no `rolling` trigger yet (part D). Both open suggestions re-checked against the code at `f9b1bf1`; both stand, neither is a must-fix.
+
+### Findings
+- [ ] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `find_package(tf2_ros REQUIRED)` carries no version, so a Jazzy install older than 0.36.13 fails at the first `tf2_ros/*.hpp` include instead of at configure time. Fix: `find_package(tf2_ros 0.36.13 REQUIRED)`; tf2_ros's `tf2_rosConfig-version.cmake` accepts any newer version (checked in /opt/ros/rolling, 0.46.5), so Rolling and Lyrical still configure. — `CMakeLists.txt`
+- [ ] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `transformListenerSubscribesFromTheNodeItself` checks the fixture's listener (`test/test_topic_bridge.cpp:138`), not either `NodeThread`; both `node_thread.cpp` call `tf2_ros_compat::makeTransformListener(*buffer_, node_, true)` today, so they are correct, but a later direct `node_.get()` there would compile on Rolling and pass this test. Fix: construct a `NodeThread` (or the camp_map one) in a test and assert the same /tf subscription on its node, or record the gap in the test comment. — `test/test_topic_bridge.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp`
+
+### False positives
