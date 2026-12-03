@@ -257,6 +257,11 @@ target_link_libraries(CCOMAutonomousMissionPlanner
     Qt::Positioning
     Qt::Svg
 )
+if(CAMP_QT_MAJOR EQUAL 6)
+  # Qt 6 moved QGraphicsSvgItem (roslink.cpp, vector/point.cpp) from Svg to
+  # SvgWidgets.
+  target_link_libraries(CCOMAutonomousMissionPlanner Qt::SvgWidgets)
+endif()
 
 target_link_libraries(CCOMAutonomousMissionPlanner ${GDAL_LIBRARY} yaml-cpp)
 
@@ -418,6 +423,12 @@ target_link_libraries(camp_map
         marine_colormap_widgets::marine_colormap_widgets
         ${GDAL_LIBRARY}
 )
+if(CAMP_QT_MAJOR EQUAL 6)
+  # Qt 6 moved QOpenGLTexture, QOpenGLShaderProgram and QOpenGLFramebufferObject
+  # from Gui to OpenGL. PUBLIC: camp_map's raster headers use them, so the
+  # consumers (camp_map_ros, the executable, the GL tests) need it too.
+  target_link_libraries(camp_map PUBLIC Qt::OpenGL)
+endif()
 
 install(TARGETS camp_map
     LIBRARY DESTINATION lib
