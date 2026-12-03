@@ -1016,3 +1016,24 @@ Dropped: gemini's setAutoCompletion must-fix (settled: guarded only); gemini's r
 - Built `rqt_helm_manager` and `test_map_model` (-j 4); `test_map_model` offscreen: 7/7 passed.
 - Exported targets file `CMakeFiles/Export/.../export_campExport.cmake`: rqt_helm_manager's INTERFACE_LINK_LIBRARIES ends `Qt6::Core;Qt6::Widgets` (no versionless Qt::).
 - Not built here: the main executable and the other tests (generate resolved their targets); no Qt 5 build. Scratch removed.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 13:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent afa69c73f03c3d37b, resume 1 of 3)
+
+**Branch**: feature/issue-248 at `c8c02d2`
+**Base**: origin/rolling
+**Depth**: Deep (reason: whole part C diff, 12 files, 500+ changed lines; fix-round re-review of 59b7bd1, 2c0212d, 590c25d)
+**Must-fix**: 0 | **Suggestions**: 2
+**Round**: 2 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Reviewers: static analysis (no stray `Qt::`, no `Qt${CAMP_QT_MAJOR}` before it is set, git diff --check clean), governance, plan drift, Claude adversarial (fresh; Qt5-substituted CMakeLists diffed against ff3acd5: component sets unchanged), cross-model gemini and codex (both completed, suggestions only). Round 1 must-fix (versionless Qt on the exported target) is resolved by 59b7bd1.
+
+### Findings
+- [ ] (suggestion) Docs say "Qt 5 on Jazzy, Qt 6 on Rolling", but the major comes from qt_gui_cpp and is Qt 6 on Lyrical too; "Qt 6 on Rolling and later" or "the major qt_gui_cpp uses" — `README.md:26`, `AGENTS.md:46`, `.agents/README.md:4`
+- [ ] (suggestion) Plan rows 3 and 4 still describe `Qt::OpenGL`/`Qt::SvgWidgets` and a namespace-scope alias; rows now superseded by 59b7bd1 and 590c25d — `.agent/work-plans/issue-248/plan.md` (Approach rows 3-4)
+
+Dropped or already settled: setAutoCompletion guard (settled). Codex adds that the alignment combo is never loaded from the pattern, so editing another field can write a stale alignment back to the mission; that bug predates this change and belongs to the owner's existing intent question, not to part C. Exported-target dependency discovery (`ament_export_dependencies`) predates this change. Restricting the major regex, Test under BUILD_TESTING, rosgraph_msgs leftovers: as round 1 (same rule as marine_colormap_widgets / pre-existing / none found).
