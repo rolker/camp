@@ -402,3 +402,13 @@ Ready. Each of the 8 commits picks today's exact call on Jazzy. This was checked
 - [ ] Commit 2: `find_package(tf2 REQUIRED)` and an unconditional `find_package(visualization_msgs REQUIRED)`, or say in the message that both are found transitively.
 - [ ] Jazzy list item 3: also diff the compile include flags.
 - [ ] New test: poll the graph with a timeout.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:48 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review verdict ready; its findings are corrections for the implementation)
+**After**: plan
+**Decision**: proceed
+
+Plan `728a723`, Plan Review `7e77c14` (ready). Corrections: (1) reword `test/test_crash_handler.cpp:532` in commit 3; (2) in commit 2, add `find_package(tf2 REQUIRED)` and move `find_package(visualization_msgs REQUIRED)` out of the tests-only block, so a missing package stops configure as the old macro did (code, not a commit-message note: the old behaviour was a hard stop); (4) the Jazzy list compares compile include flags as well as link lines; (5) the new listener test waits for the ROS graph with a time limit. Finding 3 (longer link line from `grid_map_ros`) is information only. The new test in commit 7 stays (host decision, recorded earlier).
