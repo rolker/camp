@@ -1092,3 +1092,19 @@ The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versi
 
 ### Checks
 - Text-only changes; no build (as directed). Commits ran every pre-commit hook.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 13:56 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**PR**: #258 at `c04d4ec`
+**Depth**: Deep (reason: cold read, cross-model only: codex, per handoff)
+**Must-fix**: 0 | **Suggestions**: 2
+
+### Findings
+- [ ] (suggestion) Qt 6 follows network redirects by default (NoLessSafeRedirectPolicy) where Qt 5 did not; tile and capabilities requests set no policy, so a map server can now redirect camp to another host and the result is cached under the original key. Set an explicit redirect policy on both majors, or accept the Qt 6 default deliberately (follow-up) — `src/camp_map/util/cached_file_loader.cpp:79`
+- [ ] (suggestion) Pre-existing: the installed export (ament_export_targets) has no ament_export_dependencies, so a fresh find_package(camp) consumer linking camp::rqt_helm_manager is not given Qt${CAMP_QT_MAJOR}/rqt_gui_cpp targets; the versioned-name comment's rationale depends on that. Follow-up, verify with an install-tree consumer — `CMakeLists.txt:333`
+
+Codex finding on the setAutoCompletion guard / alignment combo (`src/camp/surveypatterndetails.cpp:28`) dropped: the pre-existing alignment defect is settled out of scope.
