@@ -1268,3 +1268,13 @@ The approach is sound and matches the models. The 17-package closure is confirme
 - [ ] (Suggestion) State whether the Rolling test step sources `install/setup.bash`, or leave it out as the models do.
 - [ ] (Suggestion) Header comment: the owner's nav2_msgs/nav2_common exception and how the closure keeps the rest of navigation2 out.
 - [ ] (Suggestion) Say how CI fixes stay in one commit, and whether BUILD_TESTING covers the third-party packages.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 15:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: one plan-text must-fix and three suggestions, all small)
+**After**: plan
+**Decision**: revise
+
+The owner's answer on the Rolling job, asked "What should camp's CI do on Rolling?": "Build only nav2_msgs (Recommended)" — the Rolling job clones navigation2 main and builds only nav2_msgs and nav2_common.
