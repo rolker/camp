@@ -566,3 +566,13 @@ Not compiled: `./build.sh` stops at `find_package(marine_ais_msgs)` because the 
 ### Findings
 - [ ] (suggestion) Enforce the new Jazzy floor at configure time with `find_package(tf2_ros 0.36.13 REQUIRED)` (tf2_ros ships a ConfigVersion file), instead of leaving it to a missing-header error. Source: codex — `CMakeLists.txt:36`
 - [ ] (suggestion) The new listener test exercises the helper through the fixture, not `NodeThread`. A future `node_.get()` regression in either `node_thread.cpp` would compile on Rolling and still pass this test. Source: codex — `test/test_topic_bridge.cpp:573`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:13 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: round-1 pre-push review approved, no must-fix, ship recommended)
+**After**: publish
+**Decision**: publish
+
+Part B published to `rolling` as "Part of #248". The two codex suggestions (configure-time tf2_ros 0.36.13 floor, CMakeLists.txt:36; the listener test not exercising NodeThread, test/test_topic_bridge.cpp:573) stay open for triage and the owner's findings/merge question. Not compiled as a package on this machine: the hosted Rolling core and ui layers lack marine_ais_msgs and marine_colormap, and ros-rolling-sound-play is not installed; part A (PR 255) was merged on the same footing.
