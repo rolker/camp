@@ -327,3 +327,13 @@ The pre-push review's four suggestions were each decided in the newest `## Check
 **Decision**: merge
 
 Asked "Shall I merge camp#255 into `rolling` and hand the backport to deadpool?", the owner answered: "yes, mere camp". The triage's one finding (the tf2 version note in the pull request body) was corrected in the body before the question. Merged without waiting for CI, per the port rule; no checks are reported on this pull request (camp's CI runs only on `jazzy` until part D). Part A of #248; the issue stays open for parts B to E.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 08:25 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (the plan covers part A, which is merged; part B needs its own plan)
+**After**: plan
+**Decision**: revise
+
+Part A merged as pull request 255 (`4fd89ca`) on the owner's word; its backport to `jazzy` is with the agent on his Jazzy machine. Part B is next: the ROS API changes, each written to build on both distros. From the Issue Review and part A's records: the 24 `ament_target_dependencies` calls (port cause 1); `tf2_ros::CreateTimerROS` (3 sites); the `tf2_ros::MessageFilter` constructor; `message_filters::Subscriber::subscribe` taking `rclcpp::QoS`; `rclcpp::get_logging_directory` renamed; `rqt_gui_cpp/plugin.h` behind `__has_include`; and the 17 `tf2_ros/*.h` includes, which need Jazzy `tf2_ros` 0.36.13 or later (`buffer.hpp` first appears there), a constraint the plan must state and check against what Jazzy ships. Also new since part A, by the owner: build floors may be raised to what Jazzy supports (CMake 3.28 and C++20 are in).
