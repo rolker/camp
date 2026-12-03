@@ -36,6 +36,7 @@
 #include <std_msgs/msg/int32.hpp>
 
 #include "ros/ros_context.h"
+#include "ros/tf2_ros_compat.h"
 #include "ros/tf_dispatcher.h"
 #include "ros/topic_bridge.h"
 
@@ -132,8 +133,7 @@ protected:
     auto suffix = std::to_string(global_counter.fetch_add(1));
     node = rclcpp::Node::make_shared("camp_topic_bridge_test_" + suffix);
     buffer = std::make_shared<tf2_ros::Buffer>(node->get_clock());
-    auto timer_iface = std::make_shared<tf2_ros::CreateTimerROS>(
-      node->get_node_base_interface(), node->get_node_timers_interface());
+    auto timer_iface = tf2_ros_compat::makeCreateTimerROS(node);
     buffer->setCreateTimerInterface(timer_iface);
     tf_listener = std::make_unique<tf2_ros::TransformListener>(*buffer, node);
     default_cbg = node->create_callback_group(
