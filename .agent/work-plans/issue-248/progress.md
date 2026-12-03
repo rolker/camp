@@ -890,3 +890,12 @@ The Qt half of the plan is right: the selection rule matches marine_colormap and
 **Decision**: revise
 
 Take in the Plan Review's must-fix (std_msgs is a <depend>, used by the main code) and its suggestions: declare sensor_msgs and geographic_msgs in commit 6 (the others the review lists — builtin_interfaces, grid_map_msgs/grid_map_core, Boost.Geometry — also in commit 6 if each is a one-line declaration of something the code includes directly, else listed for #256); drop the unused rosgraph_msgs find_package instead of declaring it; point open question 3 at camp#256 (it already tracks the Qt 6 deprecations); name test/test_map_model.cpp:182-189 as the mime round-trip test and check it reaches retrieveData; the commit 4 alias lives in the header.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 12:58 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a075aa9c51124b63e, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `816bdd9`
+
+Part C plan revised for the Plan Review (needs-work) and Checkpoint a5f4791: std_msgs becomes a depend; sensor_msgs, geographic_msgs, builtin_interfaces, grid_map_msgs, grid_map_core and libboost-dev are declared in commit 6, each checked against a direct include; the unused rosgraph_msgs find_package is dropped; the deprecation follow-up points at camp#256; verification names test_map_model, noting it does not reach retrieveData (only mapItem()), so commit 4 is checked by compile; the alias lives in the header.
