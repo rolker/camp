@@ -1158,3 +1158,19 @@ The Integrated Review at `909ca38` had two findings. Implementation `c04d4ec` fi
 - Installed `export_campExport.cmake` INTERFACE_LINK_LIBRARIES names exactly marine_interfaces::*, rqt_gui_cpp::rqt_gui_cpp, rclcpp::rclcpp, tf2_ros::tf2_ros, Qt6::Core, Qt6::Widgets; the extras file exports "Qt6Core;Qt6Widgets;rqt_gui_cpp;rclcpp;tf2_ros;marine_interfaces".
 - Scratch consumer (`find_package(camp)`, links `camp::rqt_helm_manager`) configures, builds and runs (rc 0). Control: with the exported list emptied in the installed extras file, the consumer's configure fails ("link interface of target camp::rqt_helm_manager contains ... but the target was not found").
 - Scratch removed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 14:01 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+**Dispatch**: resumed (agent afa69c73f03c3d37b, resume 2 of 3)
+
+**PR**: #258 at `dc37e31`
+**Depth**: Deep (reason: round 3 convergence check per handoff; scope 48068f8 and e7625e6)
+**Must-fix**: 0 | **Suggestions**: 0
+
+Cross-model: skipped (round-3 convergence check, per handoff). Checked: e7625e6's ament_export_dependencies list (Qt${CAMP_QT_MAJOR}Core, Qt${CAMP_QT_MAJOR}Widgets, rqt_gui_cpp, rclcpp, tf2_ros, marine_interfaces) matches package for package the INTERFACE_LINK_LIBRARIES of rqt_helm_manager in the installed export_campExport.cmake (marine_interfaces::*, rqt_gui_cpp::, rclcpp::, tf2_ros::, Qt6::Core, Qt6::Widgets), and rqt_helm_manager has no other link lines (CMakeLists.txt:306-316). Qt5Core/Qt5Widgets and Qt6Core/Qt6Widgets are each real per-module config packages, so the same list resolves on both majors; same form as marine_colormap_widgets (Qt${MCW_QT_MAJOR}Widgets). 48068f8 docs now say the major is qt_gui_cpp's: Qt 5 on Jazzy, Qt 6 on Lyrical, Rolling and later; accurate in all three files.
+
+### Findings
+- [ ] No issues found. LGTM.
