@@ -1108,3 +1108,26 @@ The owner ran the Qt 6 build (at 5be3b87's predecessor 662dc27, before the versi
 - [ ] (suggestion) Pre-existing: the installed export (ament_export_targets) has no ament_export_dependencies, so a fresh find_package(camp) consumer linking camp::rqt_helm_manager is not given Qt${CAMP_QT_MAJOR}/rqt_gui_cpp targets; the versioned-name comment's rationale depends on that. Follow-up, verify with an install-tree consumer — `CMakeLists.txt:333`
 
 Codex finding on the setAutoCompletion guard / alignment combo (`src/camp/surveypatterndetails.cpp:28`) dropped: the pre-existing alignment defect is settled out of scope.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a42964de9d6a71cf8, resume 1 of 3)
+**Reviews-read**: none
+
+**PR**: #258 at `3c0ac33`
+**Sources**: 1 (Local Review @ `c04d4ec`, covers `3c0ac33` via bookkeeping; no GitHub reviews or conversation comments; no CI registered on `rolling`)
+**Cross-source confirmations**: 0
+**CI**: none
+
+The Integrated Review at `909ca38` had two findings. Implementation `c04d4ec` fixed both (commits 48068f8 and 7e194c8), so they are closed.
+
+### Findings
+- [ ] (suggestion, Local Review @ `c04d4ec`, covers `3c0ac33` via bookkeeping) The exported `rqt_helm_manager` (`install(TARGETS ... EXPORT export_camp)`, `ament_export_targets` at `CMakeLists.txt:333`) has an interface that names `Qt${CAMP_QT_MAJOR}::Core`/`Widgets`, `rqt_gui_cpp::rqt_gui_cpp`, `rclcpp::rclcpp`, `tf2_ros::tf2_ros` and `${marine_interfaces_TARGETS}`. There is no `ament_export_dependencies` anywhere, so a `find_package(camp)` consumer never finds those packages, and the imported targets are undefined. This PR's new comment at `CMakeLists.txt:56-58` assumes consumers resolve the versioned Qt names, which only works once camp exports these dependencies. Fix in this PR: add `ament_export_dependencies(Qt${CAMP_QT_MAJOR} rqt_gui_cpp rclcpp tf2_ros marine_interfaces)`, the packages the exported interface names, before `ament_package()`. — `CMakeLists.txt:333`
+
+### Notes
+- For the owner (host decision; the owner may veto it): on Qt 6, `QNetworkAccessManager` follows redirects by default (`NoLessSafeRedirectPolicy`: it follows them, but never from https to http). Qt 5 did not follow them, and `CachedFileLoader::load` sets no policy (`src/camp_map/util/cached_file_loader.cpp:79`). On Rolling, a tile or capabilities server can now redirect camp to another host. The body that comes back is cached under the original request's key. That is ordinary semantics for a followed redirect: the content answers the URL camp asked for, and the poisoned-cache check (#177) still applies. So I do not count it as a correctness bug in this diff. Keep the Qt 6 default; nothing is set on Qt 5 now.
+- Already in the PR body's "Open for the owner": no Qt 6 version floor; what `setAutoCompletion` was meant to do; the older survey-pattern alignment combo box defect.
+
+### False positives
