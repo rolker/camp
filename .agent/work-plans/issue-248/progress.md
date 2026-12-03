@@ -595,3 +595,13 @@ No check ran on the head: camp's CI has no `rolling` trigger yet (part D). Both 
 - [ ] (suggestion, Local Review (Pre-Push) @ `1d21e36` via bookkeeping, codex) `transformListenerSubscribesFromTheNodeItself` checks the fixture's listener (`test/test_topic_bridge.cpp:138`), not either `NodeThread`; both `node_thread.cpp` call `tf2_ros_compat::makeTransformListener(*buffer_, node_, true)` today, so they are correct, but a later direct `node_.get()` there would compile on Rolling and pass this test. Fix: construct a `NodeThread` (or the camp_map one) in a test and assert the same /tf subscription on its node, or record the gap in the test comment. — `test/test_topic_bridge.cpp`, `src/camp/ros/node_thread.cpp`, `src/camp_map/ros/node_thread.cpp`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:15 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: two valid suggestions, each a small change; fixing them is cheaper than carrying them, and merging past open findings is the owner's alone)
+**After**: findings
+**Decision**: address
+
+Fix both open suggestions of the Integrated Review: (1) find_package(tf2_ros 0.36.13 REQUIRED) in CMakeLists.txt; (2) a test that builds a NodeThread and checks its own node subscribes to /tf (or, if a NodeThread cannot be built in the test without large scaffolding, a narrower test or a stated gap in the test comment, with the reason).
