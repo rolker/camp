@@ -1397,3 +1397,11 @@ Part D code is a6690d3 (.github/workflows/ci.yml). Checked: yamllint clean (acti
 - (suggestion, Local Review (Pre-Push) @ `92e2f80`, deferred by owner's loop) rosdep installs the test_depends of the 16 dependency packages built with BUILD_TESTING=OFF; with no `-r`, an unresolvable third-party test-only key would fail the job (all resolve today). Kept as a note, not an action item — `.github/workflows/ci.yml:210`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the must-fix is what keeps this PR's Rolling job red; fix it here as its own code commit, separate from the CI commit, so deadpool can cherry-pick both)
+**After**: findings
+**Decision**: address
