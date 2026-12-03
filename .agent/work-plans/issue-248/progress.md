@@ -730,3 +730,13 @@ The one open suggestion is valid on its merits: members are destroyed in reverse
 
 ### False positives
 None.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:33 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the one open finding is a two-line declaration swap that removes a use-after-free window at teardown; merging past it is the owner's alone, fixing it costs less than a follow-up issue)
+**After**: findings
+**Decision**: address
+
+Swap the declarations of `buffer_` and `transform_listener_` in src/camp/ros/node_thread.h and src/camp_map/ros/node_thread.h so the listener (and its spin thread) is destroyed before the buffer. One code-only commit, valid on Jazzy.
