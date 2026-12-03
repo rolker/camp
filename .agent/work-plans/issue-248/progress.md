@@ -1139,3 +1139,22 @@ The Integrated Review at `909ca38` had two findings. Implementation `c04d4ec` fi
 **Decided-by**: host (orchestrator: one small valid finding, exported dependencies, within reach in this PR)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 14:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent ab41b10ed59cb4db8, resume 2 of 3)
+
+**PR**: #258 at `cab17c5`
+**Addressed**: Integrated Review at `3c0ac33` (2026-12-03 13:57 -05:00)
+**Commits**: e7625e6, cab17c5
+
+### Actions
+- [x] `ament_export_dependencies(Qt${CAMP_QT_MAJOR}Core Qt${CAMP_QT_MAJOR}Widgets rqt_gui_cpp rclcpp tf2_ros marine_interfaces)` after `ament_export_targets`; code-only commit e7625e6. Qt is exported by its per-module packages, following marine_colormap_widgets (`Qt${MCW_QT_MAJOR}Widgets`), not the suggested bare `Qt${CAMP_QT_MAJOR}` — `CMakeLists.txt:334-344`
+
+### Checks
+- Scratch Rolling build (core install sourced; marine_ais_msgs, marine_colormap(_widgets) built read-only into scratch): camp tests OFF, full build -j 4 and install, "camp: Qt 6.10.2".
+- Installed `export_campExport.cmake` INTERFACE_LINK_LIBRARIES names exactly marine_interfaces::*, rqt_gui_cpp::rqt_gui_cpp, rclcpp::rclcpp, tf2_ros::tf2_ros, Qt6::Core, Qt6::Widgets; the extras file exports "Qt6Core;Qt6Widgets;rqt_gui_cpp;rclcpp;tf2_ros;marine_interfaces".
+- Scratch consumer (`find_package(camp)`, links `camp::rqt_helm_manager`) configures, builds and runs (rc 0). Control: with the exported list emptied in the installed extras file, the consumer's configure fails ("link interface of target camp::rqt_helm_manager contains ... but the target was not found").
+- Scratch removed.
