@@ -1131,3 +1131,11 @@ The Integrated Review at `909ca38` had two findings. Implementation `c04d4ec` fi
 - Already in the PR body's "Open for the owner": no Qt 6 version floor; what `setAutoCompletion` was meant to do; the older survey-pattern alignment combo box defect.
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 13:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: one small valid finding, exported dependencies, within reach in this PR)
+**After**: findings
+**Decision**: address
