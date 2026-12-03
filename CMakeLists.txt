@@ -489,6 +489,7 @@ if(BUILD_TESTING)
   )
   target_include_directories(test_topic_bridge PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
   )
   target_link_libraries(test_topic_bridge
     rclcpp::rclcpp
