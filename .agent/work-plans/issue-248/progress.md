@@ -953,3 +953,27 @@ The revision takes in every previous finding, and each newly declared dependency
 **Decision**: proceed
 
 Directions for the implement pass: (1) Jazzy-machine list item 3 must not name rosgraph_msgs; the Files table entry for commit 6 includes CMakeLists.txt. (2) grid_map_msgs/grid_map_core (like grid_map_ros) have no Rolling rosdep rule; on Rolling they come from the underlay source checkout, so the Rolling rosdep check passes the underlay in --from-paths; say so where the plan says "ordinary rosdep key on both distros". (3) retrieveData is not called directly in camp, but Qt calls it (QMimeData::text()/data(), drag and drop): add a mime->text() (or data()) check in test_map_model so the override runs on both Qt versions. (4) retrieveData is at map_item_mime_data.h:20. Host decisions, owner may veto: no Qt 6 version floor in this part; setAutoCompletion is only guarded for Qt 5.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 13:04 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `b135d92`
+
+Part C, the plan's seven code commits in order, then one records commit:
+- `8c6714d` CMakeLists.txt: `CAMP_QT_MAJOR` from `qt_gui_cpp_USE_QT_MAJOR_VERSION`, else 6 if `Qt6::Widgets`, else FATAL (marine_colormap_widgets' rule); `find_package(Qt${CAMP_QT_MAJOR} REQUIRED ...)`, Qt 6 adds OpenGL and SvgWidgets; 5.15 floor kept for Qt 5; status line names the major.
+- `bbfdd15` `Qt5::` -> `Qt::` (176 lines; `grep -c 'Qt5::'` = 0); the two empty `${QT_LIBRARIES}` dropped.
+- `180542c` `if(CAMP_QT_MAJOR EQUAL 6)`: executable links `Qt::SvgWidgets`, `camp_map` links `Qt::OpenGL` PUBLIC (the GL tests get it through camp_map).
+- `9cb79a9` `camp::map::MimeDataType` alias in `map_item_mime_data.h` (QMetaType / QVariant::Type by QT_VERSION), used by the declaration and definition. Checkpoint direction 3: new `MapModel.MimeDataRetrieveDataOverride` in `test/test_map_model.cpp` reaches the override through `mime->text()` (Qt's dispatch, base branch: returns the layer name) and calls the map-item branch directly with `MimeDataType{}` (returns the layer pointer). `data(MapItem::MimeType)` was tried too: it reaches the override but Qt cannot convert a `MapItem*` to bytes, so it returns empty and is not asserted.
+- `12a9ed8` `setAutoCompletion` kept on Qt 5 only, with a comment (items are added in the constructor; the combo is not editable).
+- `acb5870` package.xml format 3 (with schema line), adds rclcpp, qt_gui_cpp, std_msgs, sensor_msgs, geographic_msgs, builtin_interfaces, grid_map_core, grid_map_msgs (comment: no Rolling release, underlay), `build_depend` libboost-dev, `test_depend` ament_cmake_gtest; `find_package(rosgraph_msgs)` dropped.
+- `6f0205a` "Qt5" wording in README.md, AGENTS.md, .agents/README.md and the main.cpp comment.
+- `b135d92` plan.md: checkpoint directions 1, 2 and 4 (Jazzy item 3 lists the added keys, not rosgraph_msgs; grid_map rosdep note on Rolling; `.h:20`; Files table).
+
+Checked here (scratch copies; marine_ais_msgs and marine_colormap(_widgets) built into the scratchpad; hosted clones untouched; scratch removed):
+- Per-file `g++ -fsyntax-only -std=c++20` (survey script, fresh output dirs, 181 TUs now): Qt 6.10 176 -> 179 (after commit 4) -> 180 (after 5 and at the end); Qt 5.15 180 at every step. The one remaining "failure" in every run, both majors, is `test_path_clear_monitor.cpp`, a script gap (it generates only `test_topic_bridge.moc`); that test was built and run through CMake below.
+- Rolling configure and generate of the finished tree, tests ON and OFF: "camp: Qt 6.10.2 (major 6, from qt_gui_cpp)", no Qt-mix error. Built with `-j 4`: `CCOMAutonomousMissionPlanner` (links Qt6Svg + Qt6SvgWidgets + Qt6OpenGL), `rqt_helm_manager`, `test_map_model` (7/7 pass), `test_gggs_render` (19 pass, 1 skipped: needs a real store), `test_raster_gl_renderer` (15/15), `test_gggs_band_select` (2/2), `test_path_clear_monitor` (6/6), all with `QT_QPA_PLATFORM=offscreen`.
+- Qt 5 branch, configure level only: with a stub qt_gui_cpp setting major 5 the real CMakeLists selects Qt 5.15.18 and `Qt::Core` resolves to `Qt5::Core` (generate then stops on Rolling's Qt 6 rqt_gui_cpp/marine_colormap_widgets, expected); a mini project with the extracted block shows `Qt::Widgets -> Qt5::Widgets` and all nine `Qt::` targets defined, and the FATAL branch fires with neither input. On the real Rolling tree the Qt 6 branch is taken through `Qt6::Widgets` even without the variable.
+- `xmllint --noout` and `--schema package_format3.xsd`: valid. `git diff --check`: clean. `check_worker_alt_stacks`: OK, 8 files. Includes grepped for each added key; rosgraph_msgs and geodesy have none.
+
+Not done: no Jazzy build (Qt 5 link, `QVariant::Type` branch at run time, `setAutoCompletion` kept call) and no Qt 5 run of the new test; the whole package was not built (only the targets above); rosdep not run. These stay on the plan's Jazzy-machine list. Owner questions unchanged (setAutoCompletion intent, Qt 6 floor).
