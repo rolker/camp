@@ -23,7 +23,7 @@
 #include <QTemporaryDir>
 #include <grid_map_ros/grid_map_ros.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <tf2_ros/buffer.h>
+#include <tf2_ros/buffer.hpp>
 #include "map/map.h"
 #include "map/layer_list.h"
 #include "ros/node.h"
