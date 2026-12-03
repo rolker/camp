@@ -943,3 +943,13 @@ The revision takes in every previous finding, and each newly declared dependency
 - [ ] Jazzy list item 3: drop `rosgraph_msgs`, list the keys commit 6 adds; Files table: `CMakeLists.txt` also commit 6.
 - [ ] Note `grid_map_msgs` / `grid_map_core` come from the underlay on Rolling (no rosdep rule), as `grid_map_ros` does.
 - [ ] Reword the `retrieveData` claim to "not called directly in camp"; optionally add a `mime->text()` check to `test_map_model`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 12:47 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: revised plan review has no must-fix; its suggestions become implement directions)
+**After**: plan
+**Decision**: proceed
+
+Directions for the implement pass: (1) Jazzy-machine list item 3 must not name rosgraph_msgs; the Files table entry for commit 6 includes CMakeLists.txt. (2) grid_map_msgs/grid_map_core (like grid_map_ros) have no Rolling rosdep rule; on Rolling they come from the underlay source checkout, so the Rolling rosdep check passes the underlay in --from-paths; say so where the plan says "ordinary rosdep key on both distros". (3) retrieveData is not called directly in camp, but Qt calls it (QMimeData::text()/data(), drag and drop): add a mime->text() (or data()) check in test_map_model so the override runs on both Qt versions. (4) retrieveData is at map_item_mime_data.h:20. Host decisions, owner may veto: no Qt 6 version floor in this part; setAutoCompletion is only guarded for Qt 5.
