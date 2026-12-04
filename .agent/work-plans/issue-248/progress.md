@@ -1520,3 +1520,19 @@ CI note: both jobs are in progress on 65111b4. That commit changes only bookkeep
 - `taskset -c 0 test_ais_manager_discovery`: passes with the AISManager check. With the check disabled (temporary, restored with git checkout) it fails with "subscribed to hidden topic /ais_discovery_test/_hidden".
 - Full camp suite under `taskset -c 0 colcon test`: 575 tests, 0 errors, 0 failures, 1 skipped.
 - pre-commit on the test file passed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 09:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aaf2097839bc35167, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #262 at `dc1bfa4`
+**Depth**: Standard (reason: round 3 convergence check per handoff; scope a325fb4 against the Codex-derived AIS test finding)
+**Must-fix**: 0 | **Suggestions**: 0
+
+a325fb4 resolves the finding. After the visible topic is subscribed, the test now waits up to 5 s until the scanning node's own `get_topic_names_and_types()` lists `/ais_discovery_test/_hidden`, and asserts that it does. Only then does it run the final scans, so a zero subscriber count now means the topic was skipped, not that it was never discovered. The implementation saw it fail with the AISManager check disabled. Cross-model: skipped (round-3 convergence check, per handoff). CI run 47350210476 on dc1bfa4 passed both jobs. Rolling: 68/68 ctest, test_ais_manager_discovery passed in 0.59 s, 575 tests, 0 failures, 28 skipped. Skipped count: the 28 tests CI skips on this head are the same set as run 47345944021's, and every one is a "no offscreen GL context" skip (RasterGlRenderer 14, GggsRender 11, SonarLiveEviction 2, GggsBandSelect 1). No test went missing (575 and 68 in both runs). The implementer's local "1 skipped" against 28 is GL availability on that run: the GL tests ran there. Which single test skipped is not known, because the scratch log was removed.
+
+### Findings
+- [ ] No issues found. LGTM.
