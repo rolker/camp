@@ -48,3 +48,13 @@ Checks:
 
 ### Actions
 - [ ] None blocking.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 11:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (plan review: approve; picks content-identical to rolling)
+**After**: plan
+**Decision**: proceed
+
+The plan author already made the three picks (6aa42a1, 27a549c, 897df4b) and ran build + test; kept, since they are verbatim and reviewed. The implement phase records them and re-runs the camp tests.
