@@ -1554,3 +1554,11 @@ The should-fix from the previous Integrated Review (da86acb) is fixed in a325fb4
 ### Findings
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 09:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("merge it", after asking what _buf_cpu is)
+**After**: merge
+**Decision**: merge
