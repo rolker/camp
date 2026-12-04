@@ -1458,3 +1458,19 @@ The hidden-name rule matches rclpy's `topic_or_service_is_hidden` exactly (`any(
 - `taskset -c 0`: test_ais_manager_discovery 1/1 and test_layer_draw_class 11/11 passed. With the AISManager check disabled (temporary, not committed), the new test failed: count_subscribers on the hidden topic was 1, expected 0.
 - Full camp suite under `taskset -c 0 colcon test`: 575 tests, 0 errors, 0 failures, 28 skipped.
 - pre-commit on the changed files passed, cmake-lint included. After the rebase the tree is identical to the pre-rebase tree.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 08:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aaf2097839bc35167, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #262 at `eff3b53`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff; plus re-check of the Local Review must-fix at 7e54910, scope ef0d287)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The earlier must-fix is fixed. AISManager, FootprintManager and CollisionMonitorManager now check `camp::ros::isHiddenName` first in their topic loops, before any type or name match. A grep of src/ for graph listing calls (topic, service and node listings, publisher counts) finds nothing else unfiltered. nav_source matches an exact configured name. grid_manager and sonar_live_cache_manager iterate NamesManager names, which come from the already-filtered GraphThread. The only service listing is GraphThread's. test_ais_manager_discovery publishes AISContact on a hidden and a visible topic and asserts that only the visible one is subscribed. The implementation checked that it fails with the check removed. CI run 47345944021 on eff3b53 passed both jobs. Rolling: test_layer_draw_class passed in 1.09 s, test_ais_manager_discovery in 0.57 s, 575 tests with 0 failures. Jazzy: both passed. Codex cold read completed with 3 suggestions. Kept: #2. Already recorded: #1 (rosdep test_depends, a Note in the Integrated Review at c1fa78b). Dropped: #3 (check-name rename; the pre-push review at 92e2f80 found no branch protection and no required status checks).
+
+### Findings
+- [ ] (suggestion, Codex) The AIS test treats the visible topic's subscription as proof that the scanning node has also discovered the hidden publisher. Discovery is asynchronous, so the hidden count could read 0 with the filter removed. Wait until `node->get_topic_names_and_types()` holds the hidden name before the final scans — `test/test_ais_manager_discovery.cpp:48`
