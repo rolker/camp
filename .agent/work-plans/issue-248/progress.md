@@ -1474,3 +1474,22 @@ The earlier must-fix is fixed. AISManager, FootprintManager and CollisionMonitor
 
 ### Findings
 - [ ] (suggestion, Codex) The AIS test treats the visible topic's subscription as proof that the scanning node has also discovered the hidden publisher. Discovery is asynchronous, so the hidden count could read 0 with the filter removed. Wait until `node->get_topic_names_and_types()` holds the hidden name before the final scans — `test/test_ais_manager_discovery.cpp:48`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 08:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent a66a8e40b1a52ae76, resume 1 of 3)
+
+**PR**: #262 at `65111b4`
+**Sources**: 2 (Local Review @ `eff3b53` (covers 65111b4 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+CI note: both jobs are in progress on 65111b4. That commit changes only bookkeeping since eff3b53, where both jobs passed (rolling and jazzy). The Rolling hang from the previous Integrated Review (hidden `_buf_cpu` names) is fixed by the hidden-name filter in this PR; the green Rolling job on eff3b53 confirms it. The pre-push note about rosdep installing test-only keys now shows as stale only because CMakeLists.txt changed. It stays a note, as already recorded, and gets no checkbox.
+
+### Findings
+- [ ] (should-fix, Local Review @ `eff3b53` / Codex) `HiddenTopicIsNotSubscribed` can pass without the filter. The visible topic being subscribed does not prove that the scanning node has discovered the hidden publisher: discovery of each topic is asynchronous and independent, so with the filter removed, `count_subscribers(hidden)` could still read 0 and the test would be green. Fix: before the final scans, poll `node->get_topic_names_and_types()` until it holds `hidden` (with the same bounded loop, and an `ASSERT` that it appeared). Only then scan and expect 0 subscribers on `hidden` — `test/test_ais_manager_discovery.cpp:48`
+
+### False positives
