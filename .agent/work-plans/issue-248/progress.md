@@ -79,3 +79,13 @@ The plan author already made the three picks (6aa42a1, 27a549c, 897df4b) and ran
 - Hidden-name filter: `isHiddenName` drops only topics/services with a path part starting with `_`. The workspace grep finds only `*/_action/status|send_goal` names (action internals, listed in bizzyboat.yaml udp_bridge config); camp has no use of them and they are not user-facing topics. Nothing real is hidden.
 - Picks: 6aa42a1, 27a549c, 897df4b are the verbatim picks of a6690d3, ef0d287, a325fb4 (plan review found them content-identical); not re-diffed.
 - Tests: recorded ctest 68/68, colcon 575/0/0/1 (not re-run, per instructions).
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 11:18 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("Drop the CI edits": the gh token has no workflow scope, so GitHub refused workflow-file pushes)
+**After**: publish
+**Decision**: publish
+
+The CI pick (6aa42a1, from rolling a6690d3) is dropped; jazzy's ci.yml stays as it is. The two remaining picks are now 4baa14a and ba17c99.
