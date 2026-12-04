@@ -1501,3 +1501,22 @@ CI note: both jobs are in progress on 65111b4. That commit changes only bookkeep
 **Decided-by**: host (orchestrator: a test that can pass without the filter is a gap; fix it as its own test commit on top, no history rewrite, so no force-push is needed; deadpool cherry-picks it after the discovery commit)
 **After**: findings
 **Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a65b2fc810bca727f, resume 3 of 3)
+
+**PR**: #262 at `a325fb4`
+**Addressed**: Integrated Review at `65111b4` (2026-12-04 08:59 -05:00)
+**Commits**: a325fb4 (a new commit on top of the pushed branch; no rebase)
+
+### Actions
+- [x] (should-fix) `HiddenTopicIsNotSubscribed` now waits (bounded, 200 × 25 ms) until the scanning node's `get_topic_names_and_types()` lists the hidden topic, and asserts that it does. Only then does it run the final scans and expect no subscriber on it — `test/test_ais_manager_discovery.cpp:48`
+
+### Checks
+- Scratch build of camp only on this host's Rolling against the hosted core and ui layers (read only); scratch removed.
+- `taskset -c 0 test_ais_manager_discovery`: passes with the AISManager check. With the check disabled (temporary, restored with git checkout) it fails with "subscribed to hidden topic /ais_discovery_test/_hidden".
+- Full camp suite under `taskset -c 0 colcon test`: 575 tests, 0 errors, 0 failures, 1 skipped.
+- pre-commit on the test file passed.
