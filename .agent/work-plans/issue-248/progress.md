@@ -1,0 +1,36 @@
+---
+issue: 248
+---
+
+# Issue #248 — Port camp to ROS 2 Rolling and Qt 6 (jazzy delivery, part D)
+
+## Issue Review
+**Status**: complete
+**When**: 2026-12-04 11:13 -05:00
+**By**: Claude Code Agent (Claude Sonnet 5.5)
+
+**Issue**: #248 (jazzy delivery of part D only; no comment posted, the pickerel session drives #248 on rolling)
+**Scope verdict**: well-scoped
+
+Backport of rolling PR #262 (da14e590) as three cherry-picks -x: a6690d3 (CI), ef0d287 (skip hidden topic/service names), a325fb4 (test waits for hidden AIS topic). Owner go-ahead 2026-12-04.
+
+Checks:
+- Clean apply: all three apply onto origin/jazzy (6cc6ea4) with `cherry-pick --no-commit`; tree reset clean afterwards.
+- CI commit is right on jazzy: ci.yml is one file for both branches; the jazzy job is renamed, the new rolling job is skipped when base_ref/ref_name is jazzy. Same pattern as rolker/unh_marine_simulation on jazzy (header comment: "Job rolling is skipped for pull requests to and pushes on jazzy"). Wanted.
+- Rolling-only API: none. The hidden-name filter is a plain string check (a part starting with `_`); Rolling's `<topic>/_buf_cpu` endpoints just never appear on Jazzy. CMake change adds a gtest and links rclcpp::rclcpp.
+
+### Actions
+- [ ] None blocking.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-04 11:13 -05:00
+**By**: Claude Code Agent (Claude Sonnet 5.5)
+
+**Issue**: #248 (part D, jazzy)
+**Plan**: short, inline (no plan.md, no PR per --no-pr)
+
+1. Cherry-pick -x a6690d3, ef0d287, a325fb4 onto feature/issue-248 in order. DONE (6aa42a1, 27a549c, 897df4b).
+2. `MAKEFLAGS=-j4 ./build.sh --parallel-workers 2 --packages-select camp`. DONE: finished, 5 min, only existing unused-parameter warnings.
+3. `./test.sh --parallel-workers 2 --packages-select camp`. DONE: ctest 68/68 passed; colcon summary 575 tests, 0 errors, 0 failures, 1 skipped.
+4. Next: owner publishes the branch as a PR to jazzy (not pushed here).
