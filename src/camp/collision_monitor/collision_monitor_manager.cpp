@@ -6,6 +6,7 @@
 #include <QTimer>
 
 #include "collision_monitor/collision_monitor.h"
+#include "ros/graph_thread.h"  // camp::ros::isHiddenName (camp_map)
 #include "ros/ros_context.h"
 
 namespace
@@ -46,6 +47,10 @@ void CollisionMonitorManager::scanForSources()
   for(const auto& topic: topics)
   {
     const auto& name = topic.first;
+    // Hidden names (a part starting with `_`, such as Rolling's `<topic>/_buf_cpu`
+    // companions) are skipped, as in camp_map's graph discovery.
+    if(camp::ros::isHiddenName(name))
+      continue;
     for(const auto& type: topic.second)
     {
       if(type == "geometry_msgs/msg/PolygonStamped")

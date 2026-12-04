@@ -802,6 +802,39 @@ if(BUILD_TESTING)
     ${GDAL_LIBRARY}
   )
 
+  # AISManager's own topic scan skips hidden names: on Rolling a subscription to
+  # a hidden `<topic>/_buf_cpu` companion would make the next level, one more
+  # per scan (rolker/camp#262). FootprintManager and CollisionMonitorManager
+  # scan the same way.
+  ament_add_gtest(test_ais_manager_discovery
+    test/test_ais_manager_discovery.cpp
+    src/camp/ais/ais_manager.cpp
+    src/camp/ais/ais_contact.cpp
+    src/camp/ship_track.cpp
+    src/camp/geographicsitem.cpp
+    src/camp/georeferenced.cpp
+    src/camp/ros/ros_object.cpp
+    src/camp/ros/ros_context.cpp
+  )
+  target_include_directories(test_ais_manager_discovery PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/camp_map
+  )
+  target_link_libraries(test_ais_manager_discovery
+    camp_map_ros
+    rclcpp::rclcpp
+    ${marine_ais_msgs_TARGETS}
+    tf2::tf2
+    tf2_geometry_msgs::tf2_geometry_msgs
+    ${geometry_msgs_TARGETS}
+  )
+  target_link_libraries(test_ais_manager_discovery
+    Qt${CAMP_QT_MAJOR}::Core
+    Qt${CAMP_QT_MAJOR}::Widgets
+    Qt${CAMP_QT_MAJOR}::Positioning
+    ${GDAL_LIBRARY}
+  )
+
   # earth<-frame transform cache / staleness decision (#59 — TF-gap flicker fix)
   ament_add_gtest(test_transform_cache
     test/test_transform_cache.cpp
