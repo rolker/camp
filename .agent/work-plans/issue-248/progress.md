@@ -106,3 +106,11 @@ The CI pick (6aa42a1, from rolling a6690d3) is dropped; jazzy's ci.yml stays as 
 
 ### False positives
 (none)
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 11:41 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("Merge (Recommended)")
+**After**: merge
+**Decision**: merge
