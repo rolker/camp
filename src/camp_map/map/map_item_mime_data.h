@@ -15,9 +15,17 @@ class MapItemMimeData: public QMimeData
 {
   Q_OBJECT
 public:
+  // The type argument of QMimeData::retrieveData: Qt 6 changed it from
+  // QVariant::Type to QMetaType, so no one signature overrides it on both.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  using RetrieveDataType = QMetaType;
+#else
+  using RetrieveDataType = QVariant::Type;
+#endif
+
   bool hasFormat(const QString &mimeType) const override;
   QStringList formats() const override;
-  QVariant retrieveData(const QString& mimeType, QVariant::Type type) const override;
+  QVariant retrieveData(const QString& mimeType, RetrieveDataType type) const override;
 
   MapItem* mapItem() const;
   void setMapItem(MapItem* map_item);
