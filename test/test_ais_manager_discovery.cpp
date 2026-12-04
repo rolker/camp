@@ -51,7 +51,19 @@ TEST(AISManagerDiscovery, HiddenTopicIsNotSubscribed)
   }
   ASSERT_TRUE(subscribed) << "AISContact topic not discovered";
 
-  // A few more scans, as the timer would run them.
+  // Discovery of each topic is independent, so the visible one being subscribed
+  // does not show that the scanning node sees the hidden one. Wait until it does,
+  // so that zero subscribers below means skipped, not unseen.
+  bool hidden_seen = false;
+  for(int i = 0; i < 200 && !hidden_seen; ++i)
+  {
+    hidden_seen = node->get_topic_names_and_types().count(hidden) > 0;
+    if(!hidden_seen)
+      std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  ASSERT_TRUE(hidden_seen) << "hidden topic " << hidden << " not discovered by the scanning node";
+
+  // A few more scans, as the timer would run them, all with the hidden topic listed.
   for(int i = 0; i < 10; ++i)
   {
     scan(manager);
