@@ -58,3 +58,12 @@ Checks:
 **Decision**: proceed
 
 The plan author already made the three picks (6aa42a1, 27a549c, 897df4b) and ran build + test; kept, since they are verbatim and reviewed. The implement phase records them and re-runs the camp tests.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 11:15 -05:00
+**By**: Claude Code Agent (claude-haiku-5-5)
+**Branch**: feature/issue-248
+
+- [x] Part D picks (made at plan time, kept): 6aa42a1 (CI), 27a549c (hidden names in discovery), 897df4b (AIS test wait), from rolling a6690d3, ef0d287, a325fb4.
+- [x] Tests: ctest 68/68 passed; colcon 575 tests, 0 errors, 0 failures, 1 skipped (camp, --parallel-workers 2).
