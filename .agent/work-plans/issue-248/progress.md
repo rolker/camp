@@ -1536,3 +1536,21 @@ a325fb4 resolves the finding. After the visible topic is subscribed, the test no
 
 ### Findings
 - [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 09:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent a66a8e40b1a52ae76, resume 2 of 3)
+
+**PR**: #262 at `1f70b57`
+**Sources**: 2 (Local Review @ `1f70b57`, approved with no findings; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+The should-fix from the previous Integrated Review (da86acb) is fixed in a325fb4. Verified in the code: `test/test_ais_manager_discovery.cpp` now polls `get_topic_names_and_types()` until the scanning node sees the hidden topic, and asserts that it did, before running the final scans. A zero subscriber count therefore means the topic was skipped, not missed by discovery. CI run 47350210476 passed both jobs on dc1bfa4, which has the same code as this head. On 1f70b57, which changes only bookkeeping, both jobs were still running when this was written. Both CI heads skipped 28 tests, all of them GL tests, so no test was lost. The pre-push note about rosdep installing test-only keys stays a note. It appears as stale only because CMakeLists.txt changed, and it gets no checkbox. There are no open findings. The PR is ready for the merge decision once CI on the head settles.
+
+### Findings
+
+### False positives
