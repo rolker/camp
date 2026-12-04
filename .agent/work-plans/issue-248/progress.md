@@ -67,3 +67,15 @@ The plan author already made the three picks (6aa42a1, 27a549c, 897df4b) and ran
 
 - [x] Part D picks (made at plan time, kept): 6aa42a1 (CI), 27a549c (hidden names in discovery), 897df4b (AIS test wait), from rolling a6690d3, ef0d287, a325fb4.
 - [x] Tests: ctest 68/68 passed; colcon 575 tests, 0 errors, 0 failures, 1 skipped (camp, --parallel-workers 2).
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-04 11:15 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Verdict**: approved
+**Round**: 1
+
+- CI file: jazzy job unchanged in effect (same steps, only renamed "build-and-test (jazzy)", comments moved to header); rolling job has `if: (github.base_ref || github.ref_name) != 'jazzy'`, so it is skipped on jazzy refs.
+- Hidden-name filter: `isHiddenName` drops only topics/services with a path part starting with `_`. The workspace grep finds only `*/_action/status|send_goal` names (action internals, listed in bizzyboat.yaml udp_bridge config); camp has no use of them and they are not user-facing topics. Nothing real is hidden.
+- Picks: 6aa42a1, 27a549c, 897df4b are the verbatim picks of a6690d3, ef0d287, a325fb4 (plan review found them content-identical); not re-diffed.
+- Tests: recorded ctest 68/68, colcon 575/0/0/1 (not re-run, per instructions).
