@@ -9,6 +9,21 @@ namespace camp
 namespace ros
 {
 
+bool isHiddenName(const std::string& name)
+{
+  std::size_t start = 0;
+  while(start <= name.size())
+  {
+    auto end = name.find('/', start);
+    if(end == std::string::npos)
+      end = name.size();
+    if(end > start && name[start] == '_')
+      return true;
+    start = end + 1;
+  }
+  return false;
+}
+
 GraphThread::GraphThread(Node* node):
   QThread(node),
   node_(node->node())
@@ -50,6 +65,13 @@ void GraphThread::run()
       if(!keepRunning())
         break;
       auto topics = node_->get_topic_names_and_types();
+      for(auto it = topics.begin(); it != topics.end(); )
+      {
+        if(isHiddenName(it->first))
+          it = topics.erase(it);
+        else
+          ++it;
+      }
 
       for(const auto& topic: topics)
       {
@@ -96,6 +118,13 @@ void GraphThread::run()
      if(!keepRunning())
         break;
       auto services = node_->get_service_names_and_types();
+      for(auto it = services.begin(); it != services.end(); )
+      {
+        if(isHiddenName(it->first))
+          it = services.erase(it);
+        else
+          ++it;
+      }
       for(const auto& service: services)
       {
         if(known_services_.find(service.first) == known_services_.end())

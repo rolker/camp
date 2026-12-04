@@ -1,16 +1,52 @@
-# CI for camp.
-# Based on the workspace template (ros2_agent_workspace .agent/templates/ci_workflow.yml).
+# CI for camp. Based on the workspace template
+# (ros2_agent_workspace .agent/templates/ci_workflow.yml).
+#
+# The same file is carried on the rolling and jazzy branches; pushes and pull
+# requests to either run it. Job "rolling" is skipped for pull requests to and
+# pushes on jazzy (github.base_ref is the target branch of a pull request;
+# github.ref_name is the pushed branch), so on the jazzy branch this file runs
+# the jazzy job only. The jazzy job has no such condition, so it also runs on
+# pull requests to rolling, building rolling's camp against the jazzy branches
+# of the siblings: a red run there is either a real Jazzy break or rolling's
+# camp needing sibling API that jazzy lacks (report it to the Jazzy side; do
+# not skip it).
+#
+# Source dependencies not in rosdep, cloned into ../ws/src on the branch that
+# follows the distro: marine_autonomy, marine_interfaces and
+# marine_tiled_raster_store (unh_marine_autonomy); marine_colormap and
+# marine_colormap_widgets (marine_colormap); marine_nav_interfaces and
+# marine_nav_tasks, plus their sibling marine_nav_utilities
+# (unh_marine_navigation); marine_ais_msgs (marine_ais). Rolling also clones
+# grid_map (no Rolling release) and navigation2 main (not in Rolling's
+# rosdistro).
+#
+# navigation2 exception (owner's decision): camp declares nav2_msgs, which
+# needs nav2_common. The whole navigation2 repository is cloned, but only
+# those two packages enter the build, because rosdep and colcon only see the
+# --packages-up-to camp closure. The dependency step echoes that closure; a
+# new Nav2 dependency in camp or a sibling shows there as an extra nav2_*
+# path, to be questioned then.
+#
+# The rolling job gives rosdep only the closure's paths, with no -r, so a key
+# that does not install fails the job. It builds the dependencies with
+# BUILD_TESTING=OFF (their tests are not built) and camp alone with
+# BUILD_TESTING=ON. Its test step does not source install/setup.bash: colcon
+# test gives each package the environment of its declared workspace
+# dependencies only, so a missing workspace test_depend fails here instead of
+# being hidden by the whole overlay. The gtest suite forces
+# QT_QPA_PLATFORM=offscreen internally, so it runs headless in the container.
 
 name: CI
 
 on:
   push:
-    branches: [jazzy]
+    branches: [rolling, jazzy]
   pull_request:
-    branches: [jazzy]
+    branches: [rolling, jazzy]
 
 jobs:
-  build-and-test:
+  jazzy:
+    name: build-and-test (jazzy)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -39,12 +75,6 @@ jobs:
       - name: Create workspace
         run: mkdir -p ../ws/src && ln -s "$GITHUB_WORKSPACE" ../ws/src/camp
 
-      # Source-sibling dependencies not in rosdep. camp needs marine_autonomy,
-      # marine_interfaces, and marine_tiled_raster_store (unh_marine_autonomy);
-      # marine_colormap and marine_colormap_widgets (marine_colormap);
-      # marine_nav_interfaces and marine_nav_tasks — plus their sibling
-      # marine_nav_utilities — (unh_marine_navigation); and marine_ais_msgs
-      # (marine_ais). Everything else resolves via rosdep.
       - name: Clone unh_marine_autonomy (source-sibling dependency, not in rosdep)
         run: >
           git clone --depth 1 -b jazzy
@@ -84,8 +114,6 @@ jobs:
 
       - name: Test
         working-directory: ../ws
-        # The gtest suite forces QT_QPA_PLATFORM=offscreen internally, so it
-        # runs headless in this container.
         run: >
           bash -c 'source /opt/ros/jazzy/setup.bash &&
           source install/setup.bash &&
@@ -97,5 +125,115 @@ jobs:
         working-directory: ../ws
         run: >
           bash -c 'source /opt/ros/jazzy/setup.bash &&
+          colcon test-result --verbose'
+        if: always()
+
+  rolling:
+    name: build-and-test (rolling)
+    if: (github.base_ref || github.ref_name) != 'jazzy'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    container:
+      image: ros:rolling-ros-core
+
+    steps:
+      - name: Update apt
+        run: apt-get update
+
+      - name: Install ros dev tools
+        run: DEBIAN_FRONTEND=noninteractive apt-get -y install ros-dev-tools git
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Init rosdep
+        run: |
+          if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then
+            rosdep init
+          fi
+
+      - name: Update rosdep
+        run: rosdep update
+
+      - name: Create workspace
+        run: mkdir -p ../ws/src && ln -s "$GITHUB_WORKSPACE" ../ws/src/camp
+
+      - name: Clone unh_marine_autonomy (source-sibling dependency, not in rosdep)
+        run: >
+          git clone --depth 1 -b rolling
+          https://github.com/rolker/unh_marine_autonomy.git
+          ../ws/src/unh_marine_autonomy
+
+      - name: Clone marine_colormap (source-sibling dependency, not in rosdep)
+        run: >
+          git clone --depth 1 -b rolling
+          https://github.com/rolker/marine_colormap.git
+          ../ws/src/marine_colormap
+
+      - name: Clone unh_marine_navigation (source-sibling dependency, not in rosdep)
+        run: >
+          git clone --depth 1 -b rolling
+          https://github.com/rolker/unh_marine_navigation.git
+          ../ws/src/unh_marine_navigation
+
+      - name: Clone marine_ais (source-sibling dependency, not in rosdep)
+        run: >
+          git clone --depth 1 -b rolling
+          https://github.com/rolker/marine_ais.git
+          ../ws/src/marine_ais
+
+      - name: Clone grid_map (no Rolling release)
+        run: >
+          git clone --depth 1 -b rolling
+          https://github.com/ANYbotics/grid_map.git
+          ../ws/src/grid_map
+
+      - name: Clone navigation2 (not in Rolling's rosdistro; only nav2_msgs and nav2_common are built)
+        run: >
+          git clone --depth 1 -b main
+          https://github.com/ros-navigation/navigation2.git
+          ../ws/src/navigation2
+
+      - name: Install ROS dependencies
+        working-directory: ../ws
+        shell: bash
+        run: |
+          set -euo pipefail
+          paths="$(colcon list --base-paths src --paths-only --packages-up-to camp)"
+          if [ -z "$paths" ]; then
+            echo "colcon list returned no package paths" >&2
+            exit 1
+          fi
+          echo "$paths"
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive rosdep install --ignore-src -y --from-paths $paths
+
+      - name: Build dependencies
+        working-directory: ../ws
+        run: >
+          bash -c 'source /opt/ros/rolling/setup.bash &&
+          colcon build --packages-up-to camp --packages-skip camp
+          --cmake-args -DBUILD_TESTING=OFF'
+
+      - name: Build camp
+        working-directory: ../ws
+        run: >
+          bash -c 'source /opt/ros/rolling/setup.bash &&
+          colcon build --packages-select camp
+          --cmake-args -DBUILD_TESTING=ON'
+
+      - name: Test
+        working-directory: ../ws
+        run: >
+          bash -c 'source /opt/ros/rolling/setup.bash &&
+          colcon test --packages-select camp
+          --event-handlers console_direct+
+          --return-code-on-test-failure'
+
+      - name: Test results
+        working-directory: ../ws
+        run: >
+          bash -c 'source /opt/ros/rolling/setup.bash &&
           colcon test-result --verbose'
         if: always()

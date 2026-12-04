@@ -1206,3 +1206,359 @@ The Integrated Review at `3c0ac33` left one finding, the exported dependencies. 
 **Decision**: merge
 
 Owner answered "Merge (Recommended)" for camp#258 into rolling. camp has no CI on rolling; merged with --no-wait under the owner's port rule (2026-12-01). Host decisions listed for veto and not vetoed: no Qt 6 floor; setAutoCompletion guarded on Qt 5 only; Qt 6 default redirect policy kept.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 15:45 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner
+**After**: plan
+**Decision**: revise
+
+Part C merged (#258, 127503f). The owner chose to start part D: asked which port items to start, he picked "camp part D: Rolling CI" ("add a `rolling` trigger and a Rolling job to camp's CI (same workflow on both branches, Rolling job skipped on jazzy). A CI change, so yours to approve; the drive brings the PR to you."). Revise the plan for part D only: the CI shape in the rolling-port workflow (Jazzy job plus Rolling job; Rolling job skipped on jazzy with `if: (github.base_ref || github.ref_name) != 'jazzy'`; both branches carry the same workflow file; geodesy from source where needed). camp's Rolling dependencies not released on Rolling (grid_map, marine_ais_msgs, marine_colormap, sound_play) must be handled in the Rolling job. Part E (operator test) stays a person's.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 16:05 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `3f4b3db`
+
+Plan revised for part D only: one CI commit adding a `rolling` trigger and a Rolling job (skipped on jazzy), building grid_map, nav2_msgs/nav2_common (navigation2 main) and the marine repositories' rolling branches from source. Verified by CI on the PR; local dry run limited to the clone, colcon-closure and rosdep-check steps because Docker is not usable.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 15:49 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `3f4b3db` (part D only; Plan Authored `aa20a2b`; go-ahead in Checkpoint `7fcf5d3`)
+**Branch**: `feature/issue-248`
+
+Owner decisions, settled (not reopened here): (1) part D goes ahead; (2) asked "What should camp's CI do on Rolling?", the owner answered "Build only nav2_msgs (Recommended)": the Rolling job clones navigation2 `main` but builds only `nav2_msgs` and `nav2_common`, an exception to his rule that no CI job builds Nav2 source. Unpinned branch clones follow the model repositories (host decision, open to the owner's veto). These settle the plan's two Open Questions.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Good | One file, `.github/workflows/ci.yml`, in its own commit; records separate. |
+| Issue alignment | Good | Matches the checkpoint: `rolling` trigger, Rolling job, same file on both branches, the Rolling job skipped on jazzy. grid_map, marine_ais_msgs and marine_colormap come from source; sound_play is still commented out in `package.xml:56`, so nothing is needed for it. Serves: "Goal: the Rolling port, rolker/unh_marine_autonomy#415 (camp has no goals document). Design section: none." Accepted. |
+| File targeting | Good | Only the workflow. The unh_marine_navigation clone is needed: camp declares and links `marine_nav_interfaces` and `marine_nav_tasks` (`package.xml:52-53`, `CMakeLists.txt:25-26,247-248,713-714,740`). |
+| Consequences | Good | Cherry-pick to jazzy handed off; manifest pins checked. Renaming the job's check (`build-and-test` to `build-and-test (jazzy)`) breaks no required check: neither branch is protected, and the only ruleset (`require_pr`, default branch) requires no status checks. |
+| Principle alignment | Needs work | The Verification section says the Jazzy job is skipped on the PR to `rolling`; it is not (finding 1). |
+| ADR compliance | Good | ADR-0004/0005 (CI gate) and ADR-0013 are addressed. |
+| ROS conventions | Good | rosdep over the `colcon list --packages-up-to camp` closure with no `-r`, and the test step selecting `camp`, both as in `rolker/marine_colormap`'s `rolling` CI. The skip condition `(github.base_ref \|\| github.ref_name) != 'jazzy'` is word for word the one in both models. Adding `git` to the dev-tools install matches unh_marine_autonomy's Rolling job. |
+
+Closure checked independently. I made the six clones (four rolker repositories on `rolling`, grid_map on `rolling`, navigation2 on `main`) with camp symlinked, then ran `colcon list --packages-up-to camp`. It gives exactly the plan's 17 packages. The only Nav2 packages in it are `nav2_msgs` and `nav2_common`: `nav2_msgs` build-depends only on `nav2_common` within navigation2, and none of `marine_nav_{interfaces,tasks,utilities}`, `marine_autonomy`, `marine_interfaces` or `marine_tiled_raster_store` brings in another Nav2 package. The six Nav2 packages of unh_marine_navigation stay on disk, outside the closure, as in unh_marine_autonomy's Rolling job. `ROS_DISTRO=rolling rosdep check` over the closure: satisfied. This host is not a clean container, so that is weak evidence.
+
+### Findings
+
+1. **[Principle alignment, must-fix]** The Verification section says the Jazzy job is skipped on a PR to `rolling`. It is not. In both models (marine_colormap and unh_marine_autonomy on `rolling`) the `jazzy` job has no `if:` and runs on every trigger, and the plan's step 2 adds no `if:` to it either. So the PR to `rolling` will also run rolling's camp on Jazzy against the `jazzy` branches of the four sibling repositories. Step 5 ("shows nothing regressed only on a jazzy target") and the Verification bullet should say that this job runs on the PR. They should also say what a red Jazzy result there means: either a real Jazzy break in rolling's code (fix it) or rolling's camp needing sibling API that `jazzy` lacks (report it to the Jazzy machine, not hide it).
+2. **[ROS conventions, suggestion]** Say whether the Rolling test step sources `install/setup.bash`. Camp's Jazzy job does; marine_colormap's and unh_marine_autonomy's Rolling jobs do not, on purpose, so that a missing workspace test_depend fails the job. "All sourcing `/opt/ros/rolling`" leaves this open.
+3. **[Consequences, suggestion]** Write the owner's nav2 exception into the header comment: only `nav2_msgs` and `nav2_common` enter the build, and the closure keeps the rest of the clone out. Also add a guard against drift, for example printing the `colcon list` paths, as the model already does, and a note that a new Nav2 dependency would show up there. A later editor should not mistake the navigation2 clone for a breach of the no-Nav2-source rule.
+4. **[Scope, suggestion]** "A fix goes in the same commit while unmerged" means amending and force-pushing. Say how: either amend and push with `--force-with-lease`, or fix-up commits and a squash merge, which the ruleset allows. Either way, the Jazzy machine still gets one commit to cherry-pick. Also note that `-DBUILD_TESTING=ON` builds grid_map's and nav2's own tests, which adds build time and gives third-party test code a way to break the job. The plan's expected first-run fixes should name this, or the flag could be limited to camp (marine_ais builds a separate step without it).
+
+### Summary
+
+The approach is sound and matches the models. The 17-package closure is confirmed, with exactly `nav2_msgs` and `nav2_common` from navigation2, as the owner decided. One must-fix: the plan wrongly expects the Jazzy job to be skipped on the PR to `rolling`. After that correction the plan is ready.
+
+### Recommended Actions
+
+- [ ] Correct step 5 and the Verification section: the Jazzy job runs on the PR to `rolling`; say how to read a failure there.
+- [ ] (Suggestion) State whether the Rolling test step sources `install/setup.bash`, or leave it out as the models do.
+- [ ] (Suggestion) Header comment: the owner's nav2_msgs/nav2_common exception and how the closure keeps the rest of navigation2 out.
+- [ ] (Suggestion) Say how CI fixes stay in one commit, and whether BUILD_TESTING covers the third-party packages.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 15:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: one plan-text must-fix and three suggestions, all small)
+**After**: plan
+**Decision**: revise
+
+The owner's answer on the Rolling job, asked "What should camp's CI do on Rolling?": "Build only nav2_msgs (Recommended)" — the Rolling job clones navigation2 main and builds only nav2_msgs and nav2_common.
+
+## Plan Authored
+**Status**: complete
+**When**: 2026-12-03 16:20 -05:00
+**By**: Claude Code Agent (claude-sonnet-5-5)
+**Dispatch**: resumed (agent a5cb15cd61231873d, resume 1 of 3)
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `37e303f`
+
+Plan 303f3df findings taken in: the Jazzy job runs on PRs to rolling and a red run there is read as a Jazzy break or missing sibling API; the Rolling test step does not source install/setup.bash; the nav2_msgs/nav2_common exception goes in the header comment with the echoed closure as drift guard; CI fixes are fix-up commits squash-merged into one; third-party tests are not built (two-step build, BUILD_TESTING=ON for camp only). The resolved navigation2 open question is dropped.
+
+## Plan Review
+**Status**: complete
+**When**: 2026-12-03 15:52 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: needs-work
+**Dispatch**: resumed (agent a17516c552b8dcbba, resume 1 of 3)
+
+**Issue**: #248 — Port camp to ROS 2 Rolling and Qt 6
+**Plan**: `.agent/work-plans/issue-248/plan.md` at `37e303f` (part D; Plan Authored `81ca7d9`); re-review of the diff since the Plan Review in `303f3df`
+**Branch**: `feature/issue-248`
+
+The owner's decisions still stand as settled: part D goes ahead, and "Build only nav2_msgs (Recommended)". The open question on navigation2 is now removed from the plan.
+
+### Evaluation
+
+| Dimension | Verdict | Notes |
+|---|---|---|
+| Scope | Needs work | The new step 6 squash-merges the PR (finding 1). |
+| Issue alignment | Good | Unchanged. |
+| File targeting | Good | Unchanged. |
+| Consequences | Good | The PR body note now also mentions the Jazzy job. |
+| Principle alignment | Needs work | The earlier must-fix is fixed. The squash merge breaks the rule that code and records stay in separate commits (finding 1). |
+| ADR compliance | Good | Unchanged. |
+| ROS conventions | Good | The test step sources only `/opt/ros/rolling`, as the models do. Third-party tests are no longer built. |
+
+The earlier findings, checked against the revision:
+- Must-fix 1 (the Jazzy job runs on the PR to `rolling`): **taken in**. Step 5 and the Verification section now say the Jazzy job runs on that PR and how to read a red run there.
+- Suggestion 2 (whether the test step sources `install/setup.bash`): **taken in**. It does not, as in the models; the Jazzy job keeps sourcing it.
+- Suggestion 3 (header comment for the nav2 exception, and a guard against drift): **taken in**. The step echoes the closure paths, and the header names the owner's exception.
+- Suggestion 4 (one commit for CI fixes, and BUILD_TESTING): **taken in, but the way the fixes become one commit is wrong** (finding 1). BUILD_TESTING is handled by a two-step build.
+
+### Findings
+
+1. **[Principle alignment, must-fix]** Step 6 squash-merges the PR. That folds the `.agent/` record commits into the CI commit, which breaks the rule that code and records stay in separate commits, and deadpool's cherry-pick depends on that rule. Camp PRs are merged with a merge commit by `merge_pr.sh`. My earlier suggestion offered "a squash merge" as one option; that was wrong, and this entry withdraws it. The fix-up commits should be folded on the branch instead: `git rebase -i --autosquash` (run non-interactively with `GIT_SEQUENCE_EDITOR=:`) before publishing, or amend and push with `--force-with-lease` while the PR is unmerged. The PR is then merged as usual, with a merge commit, and the CI change is one commit on `rolling`.
+2. **[ROS conventions, suggestion]** Build step 1 is `--packages-up-to camp` with BUILD_TESTING OFF, which builds camp too. Step 2 then reconfigures and rebuilds camp with BUILD_TESTING ON, so camp, the largest package here, is built twice. Add `--packages-skip camp` to step 1, so that it builds only the dependencies.
+
+### Summary
+
+The must-fix and all three suggestions from the last review are taken in. One new must-fix: the squash merge in step 6 would merge the records into the CI commit. Squash the fix-ups on the branch and merge with a merge commit. After that change the plan is ready.
+
+### Recommended Actions
+
+- [ ] Step 6: fold the fix-up commits on the branch (autosquash, or amend with `--force-with-lease`); keep the normal merge commit; no squash merge.
+- [ ] (Suggestion) Build step 1: add `--packages-skip camp`.
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 15:51 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the remaining must-fix is a merge-procedure point and the suggestion a one-flag change; both become implement directions rather than a third plan round)
+**After**: plan
+**Decision**: proceed
+
+Directions for implement: (1) CI fixes after the first commit are squashed on the branch (git rebase --autosquash, or amend + push --force-with-lease while unmerged), never by a squash merge; the PR is merged with a merge commit so the CI commit stays separate from the .agent/ records; plan.md is corrected to say so in the records commit. (2) Build step 1 (dependencies, BUILD_TESTING=OFF) adds --packages-skip camp so camp is built once.
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 15:53 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Branch**: feature/issue-248 at `a6690d3`
+
+- `a6690d3` (code, only `.github/workflows/ci.yml`): triggers on `rolling` and `jazzy`; job `build-and-test` renamed `jazzy` (steps unchanged, its test comment moved to the header); new job `rolling` (`ros:rolling-ros-core`, skipped on `jazzy`, `git` added to the dev-tools line) cloning the four siblings on `rolling`, `grid_map` `rolling` and `navigation2` `main`; rosdep over the echoed `colcon list --packages-up-to camp` closure without `-r`; build in two steps (dependencies with `--packages-skip camp` and BUILD_TESTING=OFF, then camp alone with ON); test without sourcing `install/setup.bash`; `test-result` under `if: always()`. Header comment covers the shared file, the skip, how to read a red Jazzy run on a PR to `rolling`, the source dependencies, and the owner's nav2_msgs/nav2_common exception with the echoed closure as drift guard.
+- `cbc6098` (records): plan.md step 6 now folds fix-ups on the branch (autosquash, `--force-with-lease` while unmerged) and merges with a merge commit, never a squash merge; build step 1 has `--packages-skip camp` (checkpoint 9dc2f33 directions).
+- Checked: YAML parse (jobs `jazzy`, `rolling`); actionlint 1.7.7 (scratch download) with shellcheck from the workspace .venv, clean; pre-commit on the file (check-yaml, yamllint, whitespace), passed; `git diff --check` clean. Dependency closure in a scratch clone of the six repositories: `colcon list --packages-up-to camp` gives exactly the plan's 17 packages, with only `nav2_msgs` and `nav2_common` from navigation2; with `--packages-skip camp`, 16.
+- Not checked: rosdep install, build and test in the containers (no Docker here); CI on the PR is the real check, for both jobs.
+
+## Local Review (Pre-Push)
+**Status**: complete
+**When**: 2026-12-03 15:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: approved
+
+**Branch**: feature/issue-248 at `92e2f80`
+**Base**: origin/rolling
+**Depth**: Standard (reason: CI workflow (enforcement file) change, one code file; the rest is records)
+**Must-fix**: 0 | **Suggestions**: 1
+**Round**: 1 | **Ship**: recommended — no must-fix findings; remaining suggestions can be applied or tracked
+
+Part D code is a6690d3 (.github/workflows/ci.yml). Checked: yamllint clean (actionlint 1.7.7 clean per implementation); jazzy job steps byte-identical apart from triggers, job-id rename and comment moves; the rename breaks no required check (no branch protection, ruleset require_pr has no status checks); the `if:` skips rolling for push/PR on jazzy only; all six clone branches exist (siblings rolling, grid_map rolling, navigation2 main); the adversarial pass rebuilt the 17-package closure (navigation2 contributes only nav2_common and nav2_msgs) and resolved all 63 rosdep keys for ubuntu:resolute/rolling, Qt 5 and Qt 6 keys included; qt6-base-dev brings the offscreen QPA plugin and every GUI test sets QT_QPA_PLATFORM=offscreen; the two-step build and the unsourced colcon test match the green marine_colormap rolling job. No container ran: CI on the PR is the real check. Cross-model: gemini and codex completed, suggestions only. Dropped: check-name rename (verified no required checks), nav2 closure enforcement (settled: echo only), dist-upgrade, test-result guard and persist-credentials (same as the green model workflows; hardening beyond scope).
+
+### Findings
+- [ ] (suggestion) rosdep installs the test_depends of all 16 dependency packages built with BUILD_TESTING=OFF; with no -r, an unresolvable third-party test-only key would fail the job (all resolve today; flagged by codex, gemini and Claude adversarial; deferrable) — `.github/workflows/ci.yml:210`
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:00 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: pre-push review approved, 0 must-fix; CI on the PR is the real check of a workflow change)
+**After**: publish
+**Decision**: publish
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-03 16:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+
+**PR**: #262 at `c1fa78b`
+**Sources**: 2 (Local Review (Pre-Push) @ `92e2f80` (covers c1fa78b via bookkeeping), CI rollup: run 47201954905, both attempts)
+**Cross-source confirmations**: 0
+**CI**: failures-noted
+
+### Findings
+- [x] (must-fix, CI rollup) Rolling job: `test_layer_draw_class` times out at 60 s on both attempts in `DiscoveredGridStaysUnderAnEarlierMarkerArray`. Cause is in camp's code, not the test: on Rolling, the buffer-aware rmw creates a hidden `<topic>/_buf_cpu` companion topic, of the same type, for each publisher and subscription. camp's graph discovery does not skip hidden names, so the Markers layer it spawns for `/demo/depth_contour` subscribes, which creates `/demo/depth_contour/_buf_cpu`; that topic is discovered and gets a layer of its own, and so on. The names tree grows without bound, and `NamesManager::processPendingUpdates` → `Name::set_types` → `MapItem::setStatus` → `Map::updateDisplay` → recursive `Map::index` keeps the main thread busy, so `drain()` never returns. Reproduced on this host (Rolling, Qt 6) with a scratch build pinned to one CPU (`taskset -c 0`): it hangs, the layer list reads `/demo/depth_contour/_buf_cpu/_buf_cpu/…`, and a main-thread backtrace shows that call chain. With 2 or more CPUs it passes, because the grid is found before the tree grows, which is why part C passed locally. This is not a GL problem: with GL disabled the test still passes on several CPUs, and EachLayerTypeHasItsClass takes 1.6 s on one CPU, as it does on CI. The same runaway affects the real app on Rolling. Fix: skip hidden topic and service names in discovery (any `/`-separated token starting with `_`, like rclpy's `topic_or_service_is_hidden`, which rviz_common's `isTopicOrServiceHidden` also mirrors), in `GraphThread::run` or `NamesManager`, and add a regression test that spawns no layer for a `<topic>/_buf_cpu` name. Jazzy has no `_buf_cpu` topics, so the fix also belongs on the jazzy backport list — `src/camp_map/ros/graph_thread.cpp`
+
+### Notes
+- (suggestion, Local Review (Pre-Push) @ `92e2f80`, deferred by owner's loop) rosdep installs the test_depends of the 16 dependency packages built with BUILD_TESTING=OFF; with no `-r`, an unresolvable third-party test-only key would fail the job (all resolve today). Kept as a note, not an action item — `.github/workflows/ci.yml:210`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-03 16:50 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: the must-fix is what keeps this PR's Rolling job red; fix it here as its own code commit, separate from the CI commit, so deadpool can cherry-pick both)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 16:55 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a65b2fc810bca727f, resume 1 of 3)
+
+**PR**: #262 at `e03dd8d`
+**Addressed**: Integrated Review at `c1fa78b` (2026-12-03 16:50 -05:00)
+**Commits**: e03dd8d
+
+### Actions
+- [x] (must-fix, CI rollup) Rolling's hidden `<topic>/_buf_cpu` companions spawned layers recursively and hung the main thread. `GraphThread::run` now drops topic and service names with any `/`-separated part starting with `_` (new `camp::ros::isHiddenName`, as rclpy/rviz_common). Regression tests `LayerDrawClass.HiddenNamesAreRecognised` and `LayerDrawClass.NoLayerForAHiddenName` (no layer for any hidden name after publishing `/demo/hidden_test/_buf_cpu` and `/demo/hidden_test`) — `src/camp_map/ros/graph_thread.cpp`, `src/camp_map/ros/graph_thread.h`, `test/test_layer_draw_class.cpp`
+
+### Checks
+- Scratch build of camp only (BUILD_TESTING=ON) on this host's Rolling against the hosted underlay, core and ui layers (read only); scratch removed afterwards.
+- `taskset -c 0 test_layer_draw_class`: 11 tests passed in 1.4 s. With `isHiddenName` forced to return false (temporary, not committed), the same run hung until the 60 s timeout, so the hang reproduces here and the fix removes it.
+- Full camp suite (`colcon test --packages-select camp`): 573 tests, 0 errors, 0 failures, 28 skipped.
+- pre-commit on the three files passed. Jazzy not built here; the change is plain C++ with no new API. It belongs on the jazzy backport list with the CI commit.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-03 16:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Verdict**: changes-requested
+
+**PR**: #262 at `7e54910`
+**Depth**: Standard (reason: CI workflow (enforcement file) plus one code fix; scope e03dd8d since the Integrated Review at c1fa78b, with a6690d3)
+**Must-fix**: 1 | **Suggestions**: 0
+
+The hidden-name rule matches rclpy's `topic_or_service_is_hidden` exactly (`any(token for token in name.split('/') if token.startswith('_'))`, /opt/ros/rolling rclpy; empty tokens ignored, as `end > start` does) and the rule rviz_common's `isTopicOrServiceHidden` documents, which names both `<topic>/_buf_cpu` and `<action>/_action/feedback`. Services are filtered too; actions' `/_action/` topics and services are therefore hidden, and camp uses no rclcpp_action, so nothing it needs is lost. Node names are not filtered; they spawn no subscription, so no runaway (rqt/`ros2 node list` hide `_` nodes, a cosmetic difference only). Jazzy: plain C++ on the same `std::map` API, and origin/jazzy's graph_thread.cpp has the same loop, so the commit cherry-picks. Regression test: on Jazzy (no companions) NoLayerForAHiddenName fails by assertion without the fix, since it publishes `/demo/hidden_test/_buf_cpu` itself; on Rolling the original runaway shows as the test hanging to its 60 s timeout (the implementation confirmed this with isHiddenName forced false, `taskset -c 0`). cppcheck: only an unknownMacro configuration notice from ros_common.h, not this change. CI on 7e54910 (run 47211981176): both jobs pending at review time. Cross-model: Codex (the PR's one cold read) failed, usage limit until 18:25; no other agent per the host's rule.
+
+### Findings
+- [x] (must-fix) Three other discovery paths call `get_topic_names_and_types()` directly on a 1 s timer and match by type plus name substring, so on Rolling each also subscribes to the hidden `_buf_cpu` companion, whose subscription makes the next level: one more subscription per second, without bound, and duplicate messages. Apply `isHiddenName` there too (nav_source matches an exact name and is safe) — `src/camp/ais/ais_manager.cpp:22`, `src/camp/footprint/footprint_manager.cpp:20`, `src/camp/collision_monitor/collision_monitor_manager.cpp:45`
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-03 17:14 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a65b2fc810bca727f, resume 2 of 3)
+
+**PR**: #262 at `ef0d287`
+**Addressed**: Local Review at `7e54910` (2026-12-03 16:59 -05:00)
+**Commits**: ef0d287 (the discovery commit e03dd8d with this fix folded in by `git rebase --autosquash origin/rolling`; record commits kept, rewritten SHAs; the host force-pushes with lease)
+
+### Actions
+- [x] (must-fix) AISManager, FootprintManager and CollisionMonitorManager now skip names for which `camp::ros::isHiddenName` is true, before any type or name match. A grep found one more `get_topic_names_and_types` call, `src/camp/nav_source.cpp:32`, which matches an exact configured name and is left unchanged. The only `get_service_names_and_types` call is GraphThread's, which was already filtered. New regression test `test_ais_manager_discovery` (`AISManagerDiscovery.HiddenTopicIsNotSubscribed`): it publishes AISContact on `/ais_discovery_test/_hidden` and on a visible topic, runs the scan slot, and checks that the visible topic is subscribed and the hidden one is not. The Footprint and CollisionMonitor managers have no test seam short of their Footprint/CollisionMonitor render classes and were not given tests — `src/camp/ais/ais_manager.cpp:22`, `src/camp/footprint/footprint_manager.cpp:20`, `src/camp/collision_monitor/collision_monitor_manager.cpp:45`
+
+### Checks
+- Scratch build of camp only on this host's Rolling against the hosted core and ui layers (read only); scratch removed.
+- `taskset -c 0`: test_ais_manager_discovery 1/1 and test_layer_draw_class 11/11 passed. With the AISManager check disabled (temporary, not committed), the new test failed: count_subscribers on the hidden topic was 1, expected 0.
+- Full camp suite under `taskset -c 0 colcon test`: 575 tests, 0 errors, 0 failures, 28 skipped.
+- pre-commit on the changed files passed, cmake-lint included. After the rebase the tree is identical to the pre-rebase tree.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 08:57 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aaf2097839bc35167, resume 1 of 3)
+**Verdict**: approved
+
+**PR**: #262 at `eff3b53`
+**Depth**: Standard (reason: cold read, cross-model only: codex, per handoff; plus re-check of the Local Review must-fix at 7e54910, scope ef0d287)
+**Must-fix**: 0 | **Suggestions**: 1
+
+The earlier must-fix is fixed. AISManager, FootprintManager and CollisionMonitorManager now check `camp::ros::isHiddenName` first in their topic loops, before any type or name match. A grep of src/ for graph listing calls (topic, service and node listings, publisher counts) finds nothing else unfiltered. nav_source matches an exact configured name. grid_manager and sonar_live_cache_manager iterate NamesManager names, which come from the already-filtered GraphThread. The only service listing is GraphThread's. test_ais_manager_discovery publishes AISContact on a hidden and a visible topic and asserts that only the visible one is subscribed. The implementation checked that it fails with the check removed. CI run 47345944021 on eff3b53 passed both jobs. Rolling: test_layer_draw_class passed in 1.09 s, test_ais_manager_discovery in 0.57 s, 575 tests with 0 failures. Jazzy: both passed. Codex cold read completed with 3 suggestions. Kept: #2. Already recorded: #1 (rosdep test_depends, a Note in the Integrated Review at c1fa78b). Dropped: #3 (check-name rename; the pre-push review at 92e2f80 found no branch protection and no required status checks).
+
+### Findings
+- [ ] (suggestion, Codex) The AIS test treats the visible topic's subscription as proof that the scanning node has also discovered the hidden publisher. Discovery is asynchronous, so the hidden count could read 0 with the filter removed. Wait until `node->get_topic_names_and_types()` holds the hidden name before the final scans — `test/test_ais_manager_discovery.cpp:48`
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 08:59 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent a66a8e40b1a52ae76, resume 1 of 3)
+
+**PR**: #262 at `65111b4`
+**Sources**: 2 (Local Review @ `eff3b53` (covers 65111b4 via bookkeeping), CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+CI note: both jobs are in progress on 65111b4. That commit changes only bookkeeping since eff3b53, where both jobs passed (rolling and jazzy). The Rolling hang from the previous Integrated Review (hidden `_buf_cpu` names) is fixed by the hidden-name filter in this PR; the green Rolling job on eff3b53 confirms it. The pre-push note about rosdep installing test-only keys now shows as stale only because CMakeLists.txt changed. It stays a note, as already recorded, and gets no checkbox.
+
+### Findings
+- [x] (should-fix, Local Review @ `eff3b53` / Codex) `HiddenTopicIsNotSubscribed` can pass without the filter. The visible topic being subscribed does not prove that the scanning node has discovered the hidden publisher: discovery of each topic is asynchronous and independent, so with the filter removed, `count_subscribers(hidden)` could still read 0 and the test would be green. Fix: before the final scans, poll `node->get_topic_names_and_types()` until it holds `hidden` (with the same bounded loop, and an `ASSERT` that it appeared). Only then scan and expect 0 subscribers on `hidden` — `test/test_ais_manager_discovery.cpp:48`
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: a test that can pass without the filter is a gap; fix it as its own test commit on top, no history rewrite, so no force-push is needed; deadpool cherry-picks it after the discovery commit)
+**After**: findings
+**Decision**: address
+
+## Implementation
+**Status**: complete
+**When**: 2026-12-04 09:03 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent a65b2fc810bca727f, resume 3 of 3)
+
+**PR**: #262 at `a325fb4`
+**Addressed**: Integrated Review at `65111b4` (2026-12-04 08:59 -05:00)
+**Commits**: a325fb4 (a new commit on top of the pushed branch; no rebase)
+
+### Actions
+- [x] (should-fix) `HiddenTopicIsNotSubscribed` now waits (bounded, 200 × 25 ms) until the scanning node's `get_topic_names_and_types()` lists the hidden topic, and asserts that it does. Only then does it run the final scans and expect no subscriber on it — `test/test_ais_manager_discovery.cpp:48`
+
+### Checks
+- Scratch build of camp only on this host's Rolling against the hosted core and ui layers (read only); scratch removed.
+- `taskset -c 0 test_ais_manager_discovery`: passes with the AISManager check. With the check disabled (temporary, restored with git checkout) it fails with "subscribed to hidden topic /ais_discovery_test/_hidden".
+- Full camp suite under `taskset -c 0 colcon test`: 575 tests, 0 errors, 0 failures, 1 skipped.
+- pre-commit on the test file passed.
+
+## Local Review
+**Status**: complete
+**When**: 2026-12-04 09:19 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Dispatch**: resumed (agent aaf2097839bc35167, resume 2 of 3)
+**Verdict**: approved
+
+**PR**: #262 at `dc1bfa4`
+**Depth**: Standard (reason: round 3 convergence check per handoff; scope a325fb4 against the Codex-derived AIS test finding)
+**Must-fix**: 0 | **Suggestions**: 0
+
+a325fb4 resolves the finding. After the visible topic is subscribed, the test now waits up to 5 s until the scanning node's own `get_topic_names_and_types()` lists `/ais_discovery_test/_hidden`, and asserts that it does. Only then does it run the final scans, so a zero subscriber count now means the topic was skipped, not that it was never discovered. The implementation saw it fail with the AISManager check disabled. Cross-model: skipped (round-3 convergence check, per handoff). CI run 47350210476 on dc1bfa4 passed both jobs. Rolling: 68/68 ctest, test_ais_manager_discovery passed in 0.59 s, 575 tests, 0 failures, 28 skipped. Skipped count: the 28 tests CI skips on this head are the same set as run 47345944021's, and every one is a "no offscreen GL context" skip (RasterGlRenderer 14, GggsRender 11, SonarLiveEviction 2, GggsBandSelect 1). No test went missing (575 and 68 in both runs). The implementer's local "1 skipped" against 28 is GL availability on that run: the GL tests ran there. Which single test skipped is not known, because the scratch log was removed.
+
+### Findings
+- [ ] No issues found. LGTM.
+
+## Integrated Review
+**Status**: complete
+**When**: 2026-12-04 09:20 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Reviews-read**: none
+**Dispatch**: resumed (agent a66a8e40b1a52ae76, resume 2 of 3)
+
+**PR**: #262 at `1f70b57`
+**Sources**: 2 (Local Review @ `1f70b57`, approved with no findings; CI rollup)
+**Cross-source confirmations**: 0
+**CI**: pending
+
+The should-fix from the previous Integrated Review (da86acb) is fixed in a325fb4. Verified in the code: `test/test_ais_manager_discovery.cpp` now polls `get_topic_names_and_types()` until the scanning node sees the hidden topic, and asserts that it did, before running the final scans. A zero subscriber count therefore means the topic was skipped, not missed by discovery. CI run 47350210476 passed both jobs on dc1bfa4, which has the same code as this head. On 1f70b57, which changes only bookkeeping, both jobs were still running when this was written. Both CI heads skipped 28 tests, all of them GL tests, so no test was lost. The pre-push note about rosdep installing test-only keys stays a note. It appears as stale only because CMakeLists.txt changed, and it gets no checkbox. There are no open findings. The PR is ready for the merge decision once CI on the head settles.
+
+### Findings
+
+### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 09:22 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: owner ("merge it", after asking what _buf_cpu is)
+**After**: merge
+**Decision**: merge
