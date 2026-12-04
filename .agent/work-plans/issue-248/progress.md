@@ -1493,3 +1493,11 @@ CI note: both jobs are in progress on 65111b4. That commit changes only bookkeep
 - [ ] (should-fix, Local Review @ `eff3b53` / Codex) `HiddenTopicIsNotSubscribed` can pass without the filter. The visible topic being subscribed does not prove that the scanning node has discovered the hidden publisher: discovery of each topic is asynchronous and independent, so with the filter removed, `count_subscribers(hidden)` could still read 0 and the test would be green. Fix: before the final scans, poll `node->get_topic_names_and_types()` until it holds `hidden` (with the same bounded loop, and an `ASSERT` that it appeared). Only then scan and expect 0 subscribers on `hidden` — `test/test_ais_manager_discovery.cpp:48`
 
 ### False positives
+
+## Checkpoint
+**Status**: complete
+**When**: 2026-12-04 08:58 -05:00
+**By**: Claude Code Agent (claude-opus-5-5)
+**Decided-by**: host (orchestrator: a test that can pass without the filter is a gap; fix it as its own test commit on top, no history rewrite, so no force-push is needed; deadpool cherry-picks it after the discovery commit)
+**After**: findings
+**Decision**: address
